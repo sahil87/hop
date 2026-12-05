@@ -282,7 +282,8 @@ When `hop clone <url>` appends a URL to a group, the write goes through `interna
 
 - Reads the file as a `*yaml.Node` tree (preserving comments).
 - Navigates `repos.<group>`; appends a new scalar to the sequence body (flat group) or the `urls:` child sequence (map-shaped group).
-- Marshals and atomically writes back via temp file + `os.Rename` in the same directory.
+- Marshals and atomically writes back via temp file + `os.Rename` in the same directory as the file being replaced.
+- **A symlinked `hop.yaml` is written through.** The path is resolved (`filepath.EvalSymlinks`) before the temp file is created, so the temp file lands beside the link's target, the rename replaces the target, and the link itself is preserved. If the target's directory is not writable the write fails — it never falls back to writing beside the link. This applies to every `internal/yamled` writer (`AppendURL`, `RemoveURL`, `EnsureGroup`, `MergeScan`), so `hop clone <url>`, `hop add` and `hop rm` all keep a dotfiles-managed config linked.
 - **Comment preservation is the contract.** Indentation is normalized to yaml.v3 defaults — byte-perfect formatting is *not* guaranteed.
 - `ErrGroupNotFound` is returned (wrapped via `%w`) when the named group is absent.
 
@@ -291,6 +292,11 @@ When `hop clone <url>` appends a URL to a group, the write goes through `interna
 > **THEN** the new URL is appended after the existing two
 > **AND** comments and blank-line structure around `default:` are preserved
 > **AND** the write is atomic (temp file + rename in same dir)
+
+> **GIVEN** `~/.config/hop/hop.yaml` is a symlink to `~/dotfiles/hop.yaml`
+> **WHEN** a config-mutating command (`hop clone <url>`, `hop add`, `hop rm --yes`) writes the config
+> **THEN** `~/dotfiles/hop.yaml` holds the new content
+> **AND** `~/.config/hop/hop.yaml` is still a symlink to it
 
 ## Design Decisions
 
