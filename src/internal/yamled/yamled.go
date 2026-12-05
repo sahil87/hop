@@ -329,7 +329,18 @@ func mappingValue(node *yaml.Node, key string) *yaml.Node {
 // to 0644 if the original cannot be stat'd), so an append never silently
 // downgrades the user's permissions. On rename failure, the temp file is
 // removed (best-effort) and the original is left unchanged.
+//
+// Symlinks are written through: path is resolved first, so the temp file is
+// created beside the link's target and the rename replaces the target, leaving
+// the link itself in place. If the target's directory is not writable the
+// write fails; it never falls back to writing beside the link.
 func atomicWrite(path string, data []byte) error {
+	// rename(2) onto a symlink replaces the link itself, which would detach a
+	// dotfiles-managed hop.yaml from its target. If resolution fails, keep the
+	// path as given.
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
 	dir := filepath.Dir(path)
 
 	// Capture the original file's mode so we can preserve it. os.CreateTemp

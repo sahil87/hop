@@ -1,0 +1,13 @@
+{"action":"enter","driver":"fab-proceed","event":"stage-transition","stage":"intake","ts":"2026-12-05T04:40:28Z"}
+{"args":"Fix: hop config writes replace a symlinked ~/.config/hop/hop.yaml with a regular file (atomicWrite renames onto the link). Resolve symlinks at the top of yamled.atomicWrite so the temp file + rename happen beside the real target.","cmd":"fab-proceed","event":"command","ts":"2026-12-05T04:40:28Z"}
+{"delta":"+0.0","event":"confidence","score":4.9,"trigger":"calc-score","ts":"2026-12-05T04:41:52Z"}
+{"delta":"+0.0","event":"confidence","score":4.9,"trigger":"calc-score","ts":"2026-12-05T04:42:04Z"}
+{"cmd":"fab-switch","event":"command","ts":"2026-12-05T04:42:41Z"}
+{"cmd":"fab-fff","event":"command","ts":"2026-12-05T04:43:41Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"apply","ts":"2026-12-05T04:43:47Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"review","ts":"2026-12-05T04:45:48Z"}
+{"action":"start","cli":"claude","effort":"xhigh","event":"dispatch","kind":"fresh","model":"opus","run":"485258ab","rung":"pane","stage":"review","ts":"2026-12-05T04:47:23Z"}
+{"action":"end","cli":"claude","duration_s":202,"effort":"xhigh","event":"dispatch","kind":"fresh","model":"opus","run":"485258ab","rung":"pane","stage":"review","state":"done","ts":"2026-12-05T04:50:45Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"hydrate","ts":"2026-12-05T04:50:56Z"}
+{"event":"review","result":"passed","ts":"2026-12-05T04:50:56Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"ship","ts":"2026-12-05T04:51:51Z"}

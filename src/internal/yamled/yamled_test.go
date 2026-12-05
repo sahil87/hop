@@ -942,3 +942,157 @@ func TestMergeScanReuseExistingInventedGroupByName(t *testing.T) {
 		t.Errorf("expected both tools under vendor; got:\n%s", gotStr)
 	}
 }
+
+// --- symlink write-through tests ------------------------------------------
+//
+// hop's own `config init` tip tells users to keep hop.yaml in their dotfiles
+// and symlink ~/.config/hop/hop.yaml to it. These tests guard that a write
+// through such a link replaces the link's target and leaves the link in place.
+
+const symlinkFixture = "repos:\n  default:\n    - git@github.com:foo/a.git\n"
+
+// symlinkedConfig lays out <root>/dotfiles/hop.yaml (the real file, holding
+// content with the given mode) and <root>/config/hop/hop.yaml (a symlink to
+// it). It returns the link path and the target path exactly as passed to
+// os.Symlink, so callers can compare against os.Readlink without depending on
+// how the platform resolves t.TempDir() (macOS: /var → /private/var).
+func symlinkedConfig(t *testing.T, content string, mode os.FileMode) (link, target string) {
+	t.Helper()
+	root := t.TempDir()
+	dotfiles := filepath.Join(root, "dotfiles")
+	cfgDir := filepath.Join(root, "config", "hop")
+	for _, d := range []string{dotfiles, cfgDir} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
+	}
+	target = filepath.Join(dotfiles, "hop.yaml")
+	if err := os.WriteFile(target, []byte(content), mode); err != nil {
+		t.Fatalf("write target: %v", err)
+	}
+	// os.WriteFile's mode is filtered by the umask; set it explicitly.
+	if err := os.Chmod(target, mode); err != nil {
+		t.Fatalf("chmod target: %v", err)
+	}
+	link = filepath.Join(cfgDir, "hop.yaml")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatalf("symlink: %v", err)
+	}
+	return link, target
+}
+
+// assertSymlinkTo fails the test unless link is still a symlink pointing at
+// target.
+func assertSymlinkTo(t *testing.T, link, target string) {
+	t.Helper()
+	info, err := os.Lstat(link)
+	if err != nil {
+		t.Fatalf("lstat %s: %v", link, err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("%s is no longer a symlink (mode %v); the write replaced the link instead of its target", link, info.Mode())
+	}
+	got, err := os.Readlink(link)
+	if err != nil {
+		t.Fatalf("readlink %s: %v", link, err)
+	}
+	if got != target {
+		t.Errorf("symlink target = %q, want %q", got, target)
+	}
+}
+
+// assertNoTempFiles fails the test if any of dirs still holds an atomicWrite
+// temp file.
+func assertNoTempFiles(t *testing.T, dirs ...string) {
+	t.Helper()
+	for _, dir := range dirs {
+		leftovers, err := filepath.Glob(filepath.Join(dir, "*.tmp.*"))
+		if err != nil {
+			t.Fatalf("glob %s: %v", dir, err)
+		}
+		if len(leftovers) > 0 {
+			t.Errorf("leftover temp files in %s: %v", dir, leftovers)
+		}
+	}
+}
+
+func TestAppendURLWritesThroughSymlink(t *testing.T) {
+	// 0640 is deliberately not the 0644 default, so preservation is observable.
+	link, target := symlinkedConfig(t, symlinkFixture, 0o640)
+
+	if err := AppendURL(link, "default", "git@github.com:foo/b.git"); err != nil {
+		t.Fatalf("AppendURL: %v", err)
+	}
+
+	assertSymlinkTo(t, link, target)
+
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read target: %v", err)
+	}
+	for _, want := range []string{"foo/a.git", "foo/b.git"} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("target missing %q; got:\n%s", want, got)
+		}
+	}
+
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("stat target: %v", err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o640 {
+		t.Errorf("target mode = %o, want 0640 (preserved from original)", mode)
+	}
+
+	assertNoTempFiles(t, filepath.Dir(link), filepath.Dir(target))
+}
+
+func TestRemoveURLWritesThroughSymlink(t *testing.T) {
+	link, target := symlinkedConfig(t, symlinkFixture, 0o644)
+
+	if err := RemoveURL(link, "default", "git@github.com:foo/a.git"); err != nil {
+		t.Fatalf("RemoveURL: %v", err)
+	}
+
+	assertSymlinkTo(t, link, target)
+
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read target: %v", err)
+	}
+	if strings.Contains(string(got), "foo/a.git") {
+		t.Errorf("removed URL still present in target; got:\n%s", got)
+	}
+}
+
+// TestAppendURLSymlinkUnwritableTargetDirFails verifies that when the link's
+// target lives in a read-only directory the write fails outright: it must not
+// fall back to writing beside the link, which would replace the link.
+func TestAppendURLSymlinkUnwritableTargetDirFails(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("test relies on permission denial; skipping when running as root")
+	}
+	link, target := symlinkedConfig(t, symlinkFixture, 0o644)
+	targetDir := filepath.Dir(target)
+
+	if err := os.Chmod(targetDir, 0o555); err != nil {
+		t.Fatalf("chmod: %v", err)
+	}
+	defer os.Chmod(targetDir, 0o755)
+
+	err := AppendURL(link, "default", "git@github.com:foo/b.git")
+	if err == nil {
+		t.Fatal("expected error, got nil")
+	}
+
+	os.Chmod(targetDir, 0o755)
+	assertSymlinkTo(t, link, target)
+	got, readErr := os.ReadFile(target)
+	if readErr != nil {
+		t.Fatalf("read target: %v", readErr)
+	}
+	if string(got) != symlinkFixture {
+		t.Errorf("target was modified despite error; got:\n%s", got)
+	}
+	assertNoTempFiles(t, filepath.Dir(link))
+}

@@ -1,0 +1,57 @@
+id: kvqm
+name: 261205-kvqm-write-through-symlinked-config
+created: 2026-12-05T04:40:28Z
+created_by: sahil-noon
+change_type: fix
+issues: []
+progress:
+    intake: done
+    apply: done
+    review: done
+    hydrate: done
+    ship: done
+    review-pr: pending
+plan:
+    generated: true
+    task_count: 4
+    acceptance_count: 17
+    acceptance_completed: 17
+confidence:
+    certain: 11
+    confident: 3
+    tentative: 0
+    unresolved: 0
+    score: 4.9
+    fuzzy: true
+    dimensions:
+        signal: 82.1
+        reversibility: 88.9
+        competence: 88.2
+        disambiguation: 85.4
+stage_metrics:
+    intake: {started_at: "2026-12-05T04:40:28Z", driver: fab-proceed, iterations: 1, completed_at: "2026-12-05T04:43:47Z"}
+    apply: {started_at: "2026-12-05T04:43:47Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:45:48Z"}
+    review: {started_at: "2026-12-05T04:45:48Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:50:56Z"}
+    hydrate: {started_at: "2026-12-05T04:50:56Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:51:51Z"}
+    ship: {started_at: "2026-12-05T04:51:51Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:52:23Z"}
+prs:
+    - https://github.com/sahil87/hop/pull/74
+base_branch: main
+true_impact:
+    added: 582
+    deleted: 9
+    net: 573
+    excluding:
+        added: 165
+        deleted: 0
+        net: 165
+    tests:
+        added: 154
+        deleted: 0
+        net: 154
+    computed_at: "2026-12-05T04:52:23Z"
+    computed_at_stage: ship
+summary: yamled.atomicWrite resolves symlinks before temp-file + rename, so a symlinked hop.yaml keeps its link and the link's target is replaced
+# base_branch: written by /git-branch or /fab-new when the change's branch is created (no placeholder here).
+# true_impact: lazily created on first stage-finish that computes it (no placeholder here).
+last_updated: 2026-12-05T04:52:23Z

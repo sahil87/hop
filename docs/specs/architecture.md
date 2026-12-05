@@ -154,7 +154,7 @@ Comment-preserving YAML write-back, used by `hop clone <url>` to auto-register U
 
 | Symbol | Signature / purpose |
 |---|---|
-| `func AppendURL(path, group, url string) error` | Reads `path`, parses to `*yaml.Node`, navigates `repos.<group>`, appends to either the sequence body (flat group) or the `urls:` child sequence (map-shaped group). Marshals and atomically writes via temp file + `os.Rename` in the same directory. |
+| `func AppendURL(path, group, url string) error` | Reads `path`, parses to `*yaml.Node`, navigates `repos.<group>`, appends to either the sequence body (flat group) or the `urls:` child sequence (map-shaped group). Marshals and atomically writes via temp file + `os.Rename` in the same directory. Symlinks are resolved first, so a symlinked `hop.yaml` is written through: the link's target is replaced and the link is preserved. |
 | `var ErrGroupNotFound` | Wrapped via `%w` when the named group is absent. Detect with `errors.Is(err, yamled.ErrGroupNotFound)`. |
 
 **Contract**: comments are preserved through the yaml.v3 round-trip. **Indentation is normalized to yaml.v3 defaults** — byte-perfect formatting is *not* guaranteed.
@@ -252,7 +252,7 @@ Per Constitution Principle I ("Security First"):
 1. **All subprocess invocations go through `internal/proc`.** No production package outside `internal/proc/` MAY import `os/exec` directly. Verifiable: `grep --include='*.go' --exclude='*_test.go' -rn '"os/exec"' src/cmd src/internal/{config,repos,fzf,update,yamled}` returns nothing.
 2. **All `proc.Run`/`proc.RunInteractive`/`proc.RunForeground` calls use `exec.CommandContext` with explicit argument slices.** Never shell strings, never `exec.Command`. Verifiable: `grep --include='*.go' --exclude='*_test.go' -rn 'exec\.Command\b' src/` returns zero hits.
 3. **User input is validated (or passed as a single argv element) before reaching subprocess.** Repo names from `hop.yaml` are extracted via URL-basename split (no shell metachars survive). Search queries from CLI args are passed to fzf via stdin (the candidate list) and `--query <q>` (a single arg), eliminating shell-injection paths. The `-R` child argv is forwarded as a slice to `proc.RunForeground`, never concatenated into a string.
-4. **Atomic file writes for config edits.** `internal/yamled.AppendURL` writes to a temp file in the same directory and `os.Rename`s into place — preserving the original on rename failure.
+4. **Atomic file writes for config edits.** `internal/yamled.AppendURL` writes to a temp file in the same directory and `os.Rename`s into place — preserving the original on rename failure. The path is resolved through symlinks first, so a symlinked `hop.yaml` keeps its link and the rename replaces the link's target.
 
 > **GIVEN** a repo URL `git@github.com:user/hop;ls.git`
 > **WHEN** any subcommand resolves the repo

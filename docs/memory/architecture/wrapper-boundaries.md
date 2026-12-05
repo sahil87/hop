@@ -1,5 +1,5 @@
 ---
-description: "`internal/proc` security choke point (Run/RunGraceful/RunCapture/RunInteractive/RunForeground; RunGraceful = SIGTERM+grace cancel), `internal/fzf` wrapper, `internal/update` brew-handling timeout policy, `internal/yamled` comment-preserving YAML edits, `internal/scan` git invocation routing"
+description: "`internal/proc` security choke point (Run/RunGraceful/RunCapture/RunInteractive/RunForeground; RunGraceful = SIGTERM+grace cancel), `internal/fzf` wrapper, `internal/update` brew-handling timeout policy, `internal/yamled` comment-preserving YAML edits (atomic, written through symlinks), `internal/scan` git invocation routing"
 type: memory
 ---
 # Wrapper Boundaries
@@ -70,6 +70,7 @@ Formula name: **`sahil87/tap/hop` (fully qualified)** to dodge a name collision 
 `AppendURL(path, group, url string) error`:
 
 - Reads the file, parses to `*yaml.Node`, navigates `repos.<group>`, appends a new scalar to either the sequence body (flat group) or the `urls:` child sequence (map-shaped group), marshals, and writes back via temp file + `os.Rename` (atomic on the same filesystem).
+- **Symlinks are written through.** Every writer (`AppendURL`, `RemoveURL`, `EnsureGroup`, `MergeScan`) ends in the unexported `atomicWrite`, which resolves the path with `filepath.EvalSymlinks` before creating the temp file. The temp file therefore lands beside the link's target, the rename replaces the target, and the link stays in place — a `hop.yaml` symlinked into a dotfiles repo stays linked. If resolution fails, the path is used as given. If the target's directory is not writable, the write fails with the `yamled: create temp in <dir>` error and neither the link nor the target changes; there is no fallback to writing beside the link.
 - Comments are preserved by the yaml.v3 round-trip. **Indentation is normalized to yaml.v3 defaults** — comment preservation is the contract, byte-perfect formatting is not.
 - `ErrGroupNotFound` is a sentinel wrapped via `%w` when the named group is absent. Detect via `errors.Is(err, yamled.ErrGroupNotFound)`.
 
@@ -188,9 +189,19 @@ The `pull`/`push`/`sync` batch verbs (action tokens; gyo0) compose a third primi
 2. **User input passes as args, not shell tokens** — repo names from `hop.yaml` reach `git clone` via `proc.Run("git", "clone", url, path)`; fzf queries reach fzf as `--query <q>` (a single arg) and the candidate list is on stdin.
 3. **`--shim-plan` is not an injection surface** (gyo0) — the classifier never execs the user's action; it emits only the fixed 3-keyword vocabulary plus a resolved path used as a quoted `cd` operand. The shim runs the user's **already-parsed** `"$@"` (`RUN_IN_PARENT`) and **never `eval`s** binary stdout, so binary output is never re-parsed as code.
 4. **No `sh -c`, no `bash -c`, no command-string interpolation anywhere in production code.**
-5. **Atomic file writes** — `internal/yamled` uses temp file + rename in the same directory, preserving the original on rename failure.
+5. **Atomic file writes** — `internal/yamled` uses temp file + rename in the same directory as the file being replaced (the symlink-resolved target), preserving the original on rename failure.
 
 ## Design Decisions
+
+### Config writes resolve symlinks, then temp-file + rename beside the target
+
+**Decision**: `yamled.atomicWrite` calls `filepath.EvalSymlinks(path)` first and, on success, uses the resolved path for the mode stat, the temp file's directory, and the rename.
+
+**Why**: `rename(2)` onto a symlink replaces the link itself. `hop config init` tells users to symlink `~/.config/hop/hop.yaml` into their dotfiles, and the config has a single fixed path, so a symlink is the only sync mechanism hop offers. Resolving first keeps the temp-file + rename atomicity while writing to the real file.
+
+**Rejected**: (a) Telling users to symlink the whole `~/.config/hop` directory — a workaround in the user's dotfiles tooling that contradicts hop's own file-level tip. (b) A non-atomic in-place write through the link (`os.WriteFile`) — a crash mid-write could leave a truncated `hop.yaml`.
+
+*Introduced by*: 261205-kvqm-write-through-symlinked-config
 
 ### Graceful cancel is a new `proc.RunGraceful` function
 
