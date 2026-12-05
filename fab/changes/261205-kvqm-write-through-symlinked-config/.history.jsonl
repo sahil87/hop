@@ -6,3 +6,7 @@
 {"cmd":"fab-fff","event":"command","ts":"2026-12-05T04:43:41Z"}
 {"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"apply","ts":"2026-12-05T04:43:47Z"}
 {"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"review","ts":"2026-12-05T04:45:48Z"}
+{"action":"start","cli":"claude","effort":"xhigh","event":"dispatch","kind":"fresh","model":"opus","run":"485258ab","rung":"pane","stage":"review","ts":"2026-12-05T04:47:23Z"}
+{"action":"end","cli":"claude","duration_s":202,"effort":"xhigh","event":"dispatch","kind":"fresh","model":"opus","run":"485258ab","rung":"pane","stage":"review","state":"done","ts":"2026-12-05T04:50:45Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"hydrate","ts":"2026-12-05T04:50:56Z"}
+{"event":"review","result":"passed","ts":"2026-12-05T04:50:56Z"}

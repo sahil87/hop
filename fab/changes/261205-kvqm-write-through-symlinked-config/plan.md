@@ -86,41 +86,45 @@ When the resolved target's directory is not writable, `atomicWrite` MUST return 
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `atomicWrite` resolves symlinks before computing the temp directory, and a write through a symlinked path leaves the link in place with the target holding the new content
-- [ ] A-002 R2: When `EvalSymlinks` fails, `atomicWrite` proceeds with the original path and does not surface the resolution error
-- [ ] A-003 R3: The temp file is created in the resolved target's directory and the target's permission bits are preserved
-- [ ] A-004 R4: An unwritable target directory produces an error with the link and target both untouched
-- [ ] A-005 R5: `config-resolution.md` and `architecture.md` describe write-through-symlink behavior, and `config-resolution.md` has a symlink scenario
+- [x] A-001 R1: `atomicWrite` resolves symlinks before computing the temp directory, and a write through a symlinked path leaves the link in place with the target holding the new content <!-- verified: yamled.go:338-343 resolves before `dir` (line 344); e2e `hop rm hop --yes` through a symlinked HOME config kept the link and updated the target -->
+- [x] A-002 R2: When `EvalSymlinks` fails, `atomicWrite` proceeds with the original path and does not surface the resolution error <!-- verified: `if resolved, err := filepath.EvalSymlinks(path); err == nil` (yamled.go:341) discards the error; scratch-only internal test with a dangling link returned nil and wrote via the original path -->
+- [x] A-003 R3: The temp file is created in the resolved target's directory and the target's permission bits are preserved <!-- verified: `dir` and `os.Stat` now use the resolved path (yamled.go:344, :350); TestAppendURLWritesThroughSymlink asserts 0640 kept; scratch chained-link test kept 0600 -->
+- [x] A-004 R4: An unwritable target directory produces an error with the link and target both untouched <!-- verified: TestAppendURLSymlinkUnwritableTargetDirFails passes; fails when the fix is removed (mutation check) -->
+- [x] A-005 R5: `config-resolution.md` and `architecture.md` describe write-through-symlink behavior, and `config-resolution.md` has a symlink scenario <!-- verified: config-resolution.md:285-286 bullet + GIVEN/WHEN/THEN at :296-299; architecture.md:157 AppendURL row and :255 Design Decision 4 -->
 
 ### Behavioral Correctness
 
-- [ ] A-006 R1: Writing through a symlinked `hop.yaml` no longer replaces the link with a regular file (the reproduced bug is gone for both the `AppendURL` and `RemoveURL` paths)
-- [ ] A-007 R2: All pre-existing yamled tests pass unmodified (regular-file behavior is unchanged)
+- [x] A-006 R1: Writing through a symlinked `hop.yaml` no longer replaces the link with a regular file (the reproduced bug is gone for both the `AppendURL` and `RemoveURL` paths) <!-- verified: with the fix removed, both TestAppendURLWritesThroughSymlink and TestRemoveURLWritesThroughSymlink fail with "no longer a symlink"; e2e `hop add` through a stow-style relative link also kept the link -->
+- [x] A-007 R2: All pre-existing yamled tests pass unmodified (regular-file behavior is unchanged) <!-- verified: diff adds tests only (no existing test edited); `cd src && go test ./... -count=1` all packages ok -->
 
 ### Scenario Coverage
 
-- [ ] A-008 R1: A test exercises `AppendURL` through a symlink and asserts still-a-symlink, unchanged `Readlink`, and target content
-- [ ] A-009 R1: A test exercises `RemoveURL` through a symlink and asserts the link is preserved and the target updated
-- [ ] A-010 R3: A test asserts the target's non-default mode (`0640`) survives and no `*.tmp.*` file is left in either directory
+- [x] A-008 R1: A test exercises `AppendURL` through a symlink and asserts still-a-symlink, unchanged `Readlink`, and target content <!-- verified: TestAppendURLWritesThroughSymlink (yamled_test.go:1019) via assertSymlinkTo (Lstat + Readlink) and content check -->
+- [x] A-009 R1: A test exercises `RemoveURL` through a symlink and asserts the link is preserved and the target updated <!-- verified: TestRemoveURLWritesThroughSymlink (yamled_test.go:1050) -->
+- [x] A-010 R3: A test asserts the target's non-default mode (`0640`) survives and no `*.tmp.*` file is left in either directory <!-- verified: yamled_test.go:1038-1045 (mode 0640) and assertNoTempFiles on both dirs (:1047) -->
 
 ### Edge Cases & Error Handling
 
-- [ ] A-011 R4: A test (skipped as root) asserts that a read-only target directory yields an error, the link is still a symlink, and the target content is unchanged
-- [ ] A-012 R1: Tests compare `os.Readlink` output, content, and mode rather than resolved path strings, so they pass on macOS where `t.TempDir()` sits behind a `/var` → `/private/var` symlink
+- [x] A-011 R4: A test (skipped as root) asserts that a read-only target directory yields an error, the link is still a symlink, and the target content is unchanged <!-- verified: yamled_test.go:1071-1098, Getuid()==0 skip, error + assertSymlinkTo + byte-equal target -->
+- [x] A-012 R1: Tests compare `os.Readlink` output, content, and mode rather than resolved path strings, so they pass on macOS where `t.TempDir()` sits behind a `/var` → `/private/var` symlink <!-- verified: symlinkedConfig returns the strings passed to os.Symlink; assertSymlinkTo compares Readlink output; no resolved-path string comparisons -->
 
 ### Code Quality
 
-- [ ] A-013 Pattern consistency: New code and tests follow the naming, error-wrapping, and test-layout patterns of the surrounding `yamled` code
-- [ ] A-014 No unnecessary duplication: Existing helpers are reused; no new utility duplicates one already in the repo
-- [ ] A-015 Readability over cleverness: The resolution step is a short, commented block; no new abstraction is introduced for it
-- [ ] A-016 No god functions: `atomicWrite` stays focused; new test functions are not oversized without reason
-- [ ] A-017 No magic values: Test file modes and fixtures are self-explanatory at their point of use (matching existing tests)
+- [x] A-013 Pattern consistency: New code and tests follow the naming, error-wrapping, and test-layout patterns of the surrounding `yamled` code <!-- verified: chmod/defer/skip pattern mirrors TestAppendURLLeavesOriginalOnTempCreateFail; production code adds no new error formats -->
+- [x] A-014 No unnecessary duplication: Existing helpers are reused; no new utility duplicates one already in the repo <!-- verified: no existing symlink/temp-leftover test helper in src/ to reuse; the three new helpers each have 2-3 call sites -->
+- [x] A-015 Readability over cleverness: The resolution step is a short, commented block; no new abstraction is introduced for it <!-- verified: 3-line `if` block with a 3-line why-comment; no new abstraction -->
+- [x] A-016 No god functions: `atomicWrite` stays focused; new test functions are not oversized without reason <!-- verified: atomicWrite grows by 6 lines; new tests are 18-30 lines each -->
+- [x] A-017 No magic values: Test file modes and fixtures are self-explanatory at their point of use (matching existing tests) <!-- verified: 0o640 commented as deliberately non-default; symlinkFixture const named; 0o555/0o755 match existing tests -->
 
 ## Notes
 
 - Check items as you review: `- [x]`
 - All acceptance items must pass before `/fab-continue` (hydrate)
 - If an item is not applicable, mark checked and prefix with **N/A**: `- [x] A-NNN **N/A**: {reason}`
+
+## Deletion Candidates
+
+None — this fix adds one resolution step inside `atomicWrite` and makes no existing code redundant. The mode-capture `os.Stat` (`src/internal/yamled/yamled.go:350`) already followed symlinks and stays necessary; all four writers keep calling `atomicWrite` unchanged.
 
 ## Assumptions
 
