@@ -292,7 +292,7 @@ Implemented in `internal/yamled.MergeScan` (with `RenderScan` as the shared rend
 - **Default group**: if absent in the loaded file, created as a new flat-list group appended after existing groups.
 - **Invented groups**: appended after existing groups in the order given by `plan.InventedGroups`. Map-shaped (`Flat: false`): `{ dir: <Dir>, urls: [<URLs>] }`. Flat-list (`Flat: true`, forced `-g` groups): `<Name>: [<URLs>]`.
 - **`code_root`** and existing groups' `dir:`s are never modified.
-- **Atomicity**: temp file + rename in the same directory; file mode preserved (defaults to 0644 for new files, matching `WriteStarter`). On rename failure the original is left untouched.
+- **Atomicity**: temp file + rename in the same directory; file mode preserved (defaults to 0644 for new files, matching `WriteStarter`). On rename failure the original is left untouched. A symlinked `hop.yaml` is written through — the link's target is replaced and the link is preserved (see [wrapper-boundaries](/architecture/wrapper-boundaries.md)).
 - **Comments**: preserved by yaml.v3 round-trip; indentation is normalized to yaml.v3 defaults — comment preservation is the contract, byte-perfect formatting is not.
 
 Public surface in `internal/yamled/yamled.go`:

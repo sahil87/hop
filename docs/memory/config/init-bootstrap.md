@@ -23,7 +23,7 @@ How `hop config init` and `hop config where` behave, plus **auto-init-on-write**
    Edit the file to add your repos, or run `hop add -r <dir>` to populate from existing on-disk repos.
    Tip: to sync this config across machines, keep it in your dotfiles and symlink ~/.config/hop/hop.yaml to it.
    ```
-   The first line surfaces `hop add -r` for onboarding discoverability — without it, the recursive bootstrap is invisible to new users (w2bj). The `Tip:` line gives symlink-based sync guidance: since the config lives at a single fixed path (no `$HOP_CONFIG` override — xgmu), dotfile sync is achieved by symlinking that path to a tracked file.
+   The first line surfaces `hop add -r` for onboarding discoverability — without it, the recursive bootstrap is invisible to new users (w2bj). The `Tip:` line gives symlink-based sync guidance: since the config lives at a single fixed path (no `$HOP_CONFIG` override — xgmu), dotfile sync is achieved by symlinking that path to a tracked file. The symlink survives hop's own writes: every `internal/yamled` writer resolves the link and replaces its target (see [wrapper-boundaries](/architecture/wrapper-boundaries.md)).
 5. Exit 0.
 
 The `0644` mode is intentional: the file contains repo paths and public git URLs — no credentials. Treating it as sensitive (0600) would be theater.

@@ -8,8 +8,8 @@ progress:
     intake: done
     apply: done
     review: done
-    hydrate: active
-    ship: pending
+    hydrate: done
+    ship: active
     review-pr: pending
 plan:
     generated: true
@@ -32,23 +32,25 @@ stage_metrics:
     intake: {started_at: "2026-12-05T04:40:28Z", driver: fab-proceed, iterations: 1, completed_at: "2026-12-05T04:43:47Z"}
     apply: {started_at: "2026-12-05T04:43:47Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:45:48Z"}
     review: {started_at: "2026-12-05T04:45:48Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:50:56Z"}
-    hydrate: {started_at: "2026-12-05T04:50:56Z", driver: fab-fff, iterations: 1}
+    hydrate: {started_at: "2026-12-05T04:50:56Z", driver: fab-fff, iterations: 1, completed_at: "2026-12-05T04:51:51Z"}
+    ship: {started_at: "2026-12-05T04:51:51Z", driver: fab-fff, iterations: 1}
 prs: []
 base_branch: main
 true_impact:
-    added: 0
-    deleted: 0
-    net: 0
+    added: 562
+    deleted: 3
+    net: 559
     excluding:
-        added: 0
+        added: 165
         deleted: 0
-        net: 0
+        net: 165
     tests:
-        added: 0
+        added: 154
         deleted: 0
-        net: 0
-    computed_at: "2026-12-05T04:45:48Z"
-    computed_at_stage: apply
+        net: 154
+    computed_at: "2026-12-05T04:51:51Z"
+    computed_at_stage: hydrate
+summary: yamled.atomicWrite resolves symlinks before temp-file + rename, so a symlinked hop.yaml keeps its link and the link's target is replaced
 # base_branch: written by /git-branch or /fab-new when the change's branch is created (no placeholder here).
 # true_impact: lazily created on first stage-finish that computes it (no placeholder here).
-last_updated: 2026-12-05T04:50:56Z
+last_updated: 2026-12-05T04:51:51Z
