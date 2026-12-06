@@ -8,6 +8,8 @@ All process execution MUST use `exec.CommandContext` with explicit argument slic
 ### II. No Database
 State MUST be derived from `hop.yaml` and the filesystem at request time. hop SHALL NOT introduce a database, cache file, or persistent state store. Every invocation re-reads the YAML and re-checks disk. If you can't derive it from these sources, you don't need it.
 
+**Telemetry carve-out (the only exception).** The toolkit's shared usage ping (`github.com/sahil87/shll/src/telemetry`, started once from `main`) keeps files of its own: `~/.config/shll/telemetry.json` (the machine's install ID and the opt-out) with its `.lock` and `.disabled` sidecar files, and small markers with their `.lock` files (the last day sent, and when the notice was shown) under `~/.local/state/shll/telemetry/` (`$XDG_STATE_HOME/shll/telemetry/` when that is set to an absolute path). They belong to that library, not to hop. No `hop` command SHALL read them, or write them, to decide what it does. Every command's stdout and exit code MUST be the same whether or not they exist; the one thing that depends on them is the library's own one-time notice on stderr. This carve-out covers the telemetry sender's files and nothing else. It MUST NOT be widened, and it is not precedent for any other cache, marker, or state file.
+
 ### III. Convention Over Configuration
 hop SHOULD derive values from conventions rather than requiring explicit configuration. Repo names from `hop.yaml` URL basenames (with `.git` stripped). Paths from `<dir>/<name>` joins (or `<code_root>/<org>/<name>` for convention-driven flat groups). The only required config is `hop.yaml` itself. New flags and env vars SHALL be added only when convention genuinely cannot suffice.
 
@@ -34,4 +36,4 @@ This tool is part of the shll toolkit and MUST conform to the toolkit's publishe
 
 ## Governance
 
-**Version**: 1.2.1 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-07-18
+**Version**: 1.3.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-06

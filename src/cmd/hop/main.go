@@ -23,19 +23,22 @@ func main() {
 	rootCmd.Version = version
 	rootForCompletion = rootCmd
 
-	// --shim-plan must be handled before cobra parses argv: the action token
-	// after the selection (e.g. `git pull`, `code .`) is an arbitrary child
-	// command line, not a hop flag/subcommand. We classify the user's argv and
-	// emit the fixed 3-keyword protocol the shell shim interprets (see
-	// shim_plan.go). The shim runs the user's already-parsed words itself —
-	// the binary never execs them (Constitution I: no shell-injection surface).
-	if rest, ok := extractShimPlan(os.Args); ok {
-		os.Exit(runShimPlan(os.Stdout, os.Stderr, rest))
-	}
+	os.Exit(runWithPing(os.Args, func() int {
+		// --shim-plan must be handled before cobra parses argv: the action token
+		// after the selection (e.g. `git pull`, `code .`) is an arbitrary child
+		// command line, not a hop flag/subcommand. We classify the user's argv and
+		// emit the fixed 3-keyword protocol the shell shim interprets (see
+		// shim_plan.go). The shim runs the user's already-parsed words itself —
+		// the binary never execs them (Constitution I: no shell-injection surface).
+		if rest, ok := extractShimPlan(os.Args); ok {
+			return runShimPlan(os.Stdout, os.Stderr, rest)
+		}
 
-	if err := rootCmd.Execute(); err != nil {
-		os.Exit(translateExit(err))
-	}
+		if err := rootCmd.Execute(); err != nil {
+			return translateExit(err)
+		}
+		return 0
+	}))
 }
 
 // translateExit maps errors returned from RunE to the spec's exit codes.

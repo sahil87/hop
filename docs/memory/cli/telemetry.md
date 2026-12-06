@@ -1,0 +1,109 @@
+---
+description: "The toolkit usage ping inside `hop`: `runWithPing` wraps every invocation, `pingArgs` decides which typed words the shared telemetry library classifies (direct and `--shim-plan` calls, `-v` spelled out, selections by action), what counts as use, what the library decides, its files and the Constitution II carve-out, no hop-owned telemetry surface, and how tests isolate the sender"
+type: memory
+---
+# Telemetry
+
+**Domain**: cli
+
+## Overview
+
+`hop` reports that it was used, once per UTC day, through the toolkit's shared sender `github.com/sahil87/shll/src/telemetry` (v0.1.0, standard library only). hop's part is small: it says who is asking (tool name `hop`, the stamped `version`) and which words the user typed. The library decides everything else and its payload and the collector's answers are in the [contract](https://github.com/sahil87/shll/blob/main/src/telemetry/contract-v1.md). The public numbers are at <https://telemetry.hexokit.com>. hop adds no command, flag, environment variable or config key for it.
+
+## Requirements
+
+### Requirement: One wrapper around every exit path
+
+Every invocation goes through `runWithPing(osArgs, run)` in `src/cmd/hop/telemetry.go`. It calls `telemetry.Start("hop", version, pingArgs(osArgs))`, runs `run`, calls `Wait` on the returned handle, and returns the code `run` returned. `main` (`main.go`) builds the root command and sets `rootForCompletion` first, so `pingArgs` can ask whether a word is a subcommand. It then calls `os.Exit(runWithPing(os.Args, func() int {...}))`. The closure holds both ways a process ends: the pre-cobra `--shim-plan` path (`runShimPlan`) and the cobra path (`rootCmd.Execute` followed by `translateExit`). Both return their code, and `main` makes the single `os.Exit` call.
+
+`Start` returns at once. `Wait` holds the process for at most 300 ms, and only when a ping is in flight. The library writes nothing to stdout and returns no error, so stdout, the `--shim-plan` plan the shim reads, the `shell-init` script and every exit code are the same whether or not a ping goes out.
+
+#### Scenario: Exit code passes through
+- **GIVEN** a command that returns exit code 3
+- **WHEN** it runs under `runWithPing`
+- **THEN** the command runs once and `runWithPing` returns 3
+
+### Requirement: `pingArgs` chooses the words the library classifies
+
+The library skips housekeeping by reading the arguments it receives: a first word of `shell-init`, `completion`, `__complete`, `__completeNoDesc`, `help-dump`, `help`, `version` or `update`, or any `--help`, `-h` or `--version` before a `--`. `pingArgs(osArgs)` (`osArgs[0]` is the binary name) returns the words the library receives, or `nil` when hop has already decided the invocation is use. An empty `osArgs` gives `nil`.
+
+- **Source of the words.** A direct call uses `osArgs[1:]`. A call carrying `--shim-plan` (found by `extractShimPlan`) uses the words after the flag, which are what the user typed at the shell function. The shim runs `hop --shim-plan "$@"` before every command, so the call's own first argument is always `--shim-plan`.
+- **`-v` is spelled out.** Each `-v` before a `--` becomes `--version`, because cobra gives the root command `-v` as a shorthand for `--version` and the library knows only the long spelling.
+- **As typed.** With no words, a first word that starts with `-`, a completion entrypoint (`isCompletionToken`) or a subcommand (`isKnownSubcommand`, read from the live cobra tree), the words go to the library unchanged. `hop shell-init zsh`, `hop --help`, `hop -v` and `hop update` stay housekeeping on both a direct call and a shim call.
+- **A selection whose action the shim carries out** (a bare jump, `cd`, tool-form such as `hop webapp ls -h`; on a shim call, anything whose action is empty or does not start with a binary verb): `pingArgs` returns `nil`, which counts. The `--shim-plan` call is the only time the binary runs for these, and a `-h` there belongs to the command the shim runs.
+- **A selection whose action the binary parses** (`where`, `open`, a batch verb per `isBinaryVerb` in `shim_plan.go`, or any selection on a direct call): the library receives the placeholder `<selection>` followed by the action's words. `hop webapp where --help` is housekeeping, `hop webapp where` is use, and a repo named `version` is never read as the library's `version` verb.
+
+#### Scenario: Housekeeping through the shim
+- **GIVEN** a shell with the shim
+- **WHEN** the user types `hop shell-init zsh`
+- **THEN** the `--shim-plan` call is classified by `shell-init zsh` and sends nothing
+
+#### Scenario: A jump is use
+- **GIVEN** a shell with the shim and a repo `webapp`
+- **WHEN** the user types `hop webapp`
+- **THEN** `pingArgs` returns `nil` and the call counts
+
+### Requirement: What counts as use
+
+Use is any invocation the rules above do not classify as housekeeping: jumps, `cd`, tool-form runs, `where`, `open`, the batch verbs, `ls`, `add`, `rm`, `clone`, `config`, and `hop skill`. The `shell-init` script installs no prompt hook, so nothing calls the binary on every prompt and the ping cannot be driven by a shell merely being open.
+
+## What the library decides
+
+hop passes these on and does not duplicate them (see the library README for the full table):
+
+- At most one ping per tool per UTC day.
+- Nothing from a development build. Only an exact `X.Y.Z` or `vX.Y.Z` stamp is a release; `dev` and `git describe` forms with a suffix such as `v0.2.7-3-g4c55a96` are development builds (see [build/local](/build/local.md)).
+- Nothing when `CI` is set, when `DO_NOT_TRACK` is set to anything but `0`, or after `shll telemetry disable`.
+- A one-time notice on stderr, printed by the first eligible run on a machine only when stderr is a terminal; nothing is sent until 24 hours after the notice was first shown. A process without a terminal on stderr never shows the notice, so an agent or script alone never starts the 24-hour clock. HexoKit's UI can also record the notice.
+- `Wait` holds the process at most 300 ms; an unfinished ping is abandoned and the day stays unsent.
+
+## Files and the Constitution carve-out
+
+The library keeps `~/.config/shll/telemetry.json` (install ID and opt-out) and small per-tool markers under `~/.local/state/shll/telemetry/` (or `$XDG_STATE_HOME/shll/telemetry/`), each with a `.lock` sidecar, plus a `.disabled` sidecar for the config file. Constitution Principle II (version 1.3.0) carries a carve-out for exactly these files: they belong to the library, no `hop` command reads or writes them to decide what it does, stdout and exit codes do not depend on them, the one thing that does is the library's one-time notice on stderr, and the carve-out is not to be widened or used as precedent.
+
+## No telemetry surface of its own
+
+hop has no `telemetry` subcommand, flag, environment variable or config key. The opt-outs are `shll telemetry disable` and `DO_NOT_TRACK=1`, both handled by the library. The README's `## Telemetry` section tells users what is sent, that nothing is sent for 24 hours after the notice, and how to turn it off.
+
+## Tests
+
+`src/cmd/hop/telemetry_test.go` drives `runWithPing` with a stand-in command rather than a built binary. Each test calls `telemetrytest.Isolate` with a local `httptest` server, which points the sender at that server, gives it a temporary `HOME` (and an empty `XDG_STATE_HOME`), clears `CI` and `DO_NOT_TRACK`, and records the notice as shown long enough ago for sending to be on. `telemetrytest.SetNow` fixes the sender's clock and is called before `Isolate`, because `Isolate` dates the notice from the sender's clock. `main.version` is stamped per test and restored on cleanup, so no test reaches the real collector or the developer's state. The tests cover one ping per day for a release version with the tool name `hop`; nothing with `DO_NOT_TRACK=1`, from development builds, or for housekeeping reached directly or through the shim; use through the shim; `-v` and `webapp where --help` as housekeeping; a selection spelled `version` as use; the exit code and single execution of the command; and a table over `pingArgs`.
+
+## Design Decisions
+
+### One wrapper around both exit paths
+**Decision**: `main` hands its two exit paths to `runWithPing` as a closure and calls `os.Exit` once with the result.
+**Why**: `Wait` must run on every path that ends the process, and a single function is what the tests drive, so the tested wiring is the production wiring.
+**Rejected**: Calling `ping.Wait()` before each `os.Exit` in `main`. A later exit path could forget it, and nothing could test it without running the binary.
+*Introduced by*: 261206-ht42-add-telemetry-ping
+
+### A `--shim-plan` call is classified by the words the user typed
+**Decision**: `pingArgs` gives the library the words after `--shim-plan` instead of the call's own arguments.
+**Why**: The shim runs `hop --shim-plan "$@"` before every command. For a jump or a tool-form run it is the only run of the binary, so it must be able to count; for housekeeping typed through the shim it must not. The library checks the first argument, which would always be `--shim-plan`.
+**Rejected**: Never counting `--shim-plan` calls, which would miss every jump, the main thing hop is used for. Always counting them, which would count `hop shell-init zsh` each time an rc file is re-sourced in a live shell.
+*Introduced by*: 261206-ht42-add-telemetry-ping
+
+### A selection is classified by its action, never by its spelling
+**Decision**: When the first word is a selection, `pingArgs` returns `nil` (use) if the shim carries out the action, and otherwise the action's words behind the placeholder `<selection>`.
+**Why**: The words after a selection are either a command the shim runs in the repo, whose `-h` or `--version` is addressed to that command, or a verb the binary parses, where `--help` asks for hop's help. A repo can be called anything, so its name must not reach the library's first-word check.
+**Rejected**: Passing every word as typed, which skips `hop webapp ls -h` and any jump to a repo called `version`. Passing only the selection, which counts `hop webapp where --help`.
+*Introduced by*: 261206-ht42-add-telemetry-ping
+
+### `-v` is spelled out as `--version`
+**Decision**: `pingArgs` rewrites `-v` to `--version` before the library sees the words, stopping at `--`.
+**Why**: Cobra gives the root command `-v` as a shorthand for `--version`. The library skips `--version` as a version probe and does not know hop's shorthand.
+**Rejected**: Leaving it, which counts `hop -v` as use.
+*Introduced by*: 261206-ht42-add-telemetry-ping
+
+### hop adds no telemetry surface of its own
+**Decision**: No subcommand, flag, environment variable or config key. The opt-out is `shll telemetry disable` or `DO_NOT_TRACK=1`, both handled by the library.
+**Why**: Constitution III and VI, and one opt-out for the whole toolkit is the point of the shared library.
+**Rejected**: A `hop telemetry` subcommand, which would duplicate `shll telemetry` and give two places to look.
+*Introduced by*: 261206-ht42-add-telemetry-ping
+
+## Cross-references
+
+- Architecture of `main`, `shim_plan.go` and the dependency: [architecture/package-layout](/architecture/package-layout.md)
+- The `--shim-plan` protocol and exit codes: [cli/subcommands](/cli/subcommands.md)
+- Release versus development stamps: [build/local](/build/local.md)
+- Agents and scripts without a terminal: [cli/agent-non-interactive-usage](/cli/agent-non-interactive-usage.md)

@@ -1,5 +1,5 @@
 ---
-description: "`src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, conventions"
+description: "`src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring and `main` exiting through `runWithPing`, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, telemetry dependency, conventions"
 type: memory
 ---
 # Package Layout
@@ -10,12 +10,13 @@ How the Go source tree is organized for the `hop` binary. Module path is `github
 
 ```
 src/
-├── go.mod                        # module github.com/sahil87/hop, go 1.22; deps cobra, yaml.v3, golang.org/x/term
+├── go.mod                        # module github.com/sahil87/hop, go 1.22; deps cobra, yaml.v3, golang.org/x/term, shll telemetry
 ├── go.sum
 ├── cmd/hop/                      # one cobra entrypoint
-│   ├── main.go                   # entrypoint + translateExit (incl. errNoTTY→3) + extractShimPlan (pre-cobra --shim-plan dispatch)
+│   ├── main.go                   # entrypoint (exits once, through runWithPing) + translateExit (incl. errNoTTY→3) + extractShimPlan (pre-cobra --shim-plan dispatch)
+│   ├── telemetry.go              # runWithPing (usage-ping wrapper around both exit paths) + pingArgs/spellOutVersionFlag (which typed words the shared telemetry library classifies)
 │   ├── root.go                   # newRootCmd, rootLong help text, AddCommand wiring, runRoot (selection-first grammar) + runPluralSelection
-│   ├── shim_plan.go              # hidden --shim-plan classifier — runShimPlan/classifySingular/classifyPlural/emitCD/emitRunInParent, protocol keyword consts, batchVerbs set, isKnownSubcommand/isConfiguredGroupName
+│   ├── shim_plan.go              # hidden --shim-plan classifier — runShimPlan/classifySingular/classifyPlural/emitCD/emitRunInParent, protocol keyword consts, batchVerbs set, isBinaryVerb/isKnownSubcommand/isConfiguredGroupName
 │   ├── batch_verb.go             # runBatchVerb — selection-first entry for the pull/push/sync action tokens; resolveTargets → existing pull/push/sync runners
 │   ├── resolve.go                # shared loadRepos/resolveOne/resolveByName/buildPickerLines + resolveTargets/resolveMode/hasConfiguredGroup (name-or-group resolver for the batch verbs)
 │   ├── repo_completion.go        # completeRepoNames, completeWorktreeCandidates, completeCloneArg (cobra ValidArgsFunctions)
@@ -32,7 +33,7 @@ src/
 │   ├── config_rm.go              # canonical `hop rm [<name>]` (newRmCmd) + hidden alias `hop config rm` (newConfigRmCmd), both backed by the shared runRm(cmd, cmdName, stale, name) — fzf picker (pickOne seam) + path-column map-back, OR resolveByName for the positional path, then the shared removeRepo → yamled.RemoveURL
 │   ├── help_dump.go              # hidden `hop help-dump` producer — Doc/Node structs, cobra-tree walk, buildHelpDoc(cmd.Root())
 │   ├── skill.go                  # visible `hop skill` — newSkillCmd writes the embedded skill.md agent bundle verbatim to stdout (armh)
-│   ├── *_test.go                 # adjacent unit tests (incl. shim_plan_test.go — classifier CD/RUN_IN_PARENT/PASSTHROUGH/plural-guard tests)
+│   ├── *_test.go                 # adjacent unit tests (incl. shim_plan_test.go — classifier CD/RUN_IN_PARENT/PASSTHROUGH/plural-guard tests; telemetry_test.go — runWithPing/pingArgs against a local collector via telemetrytest.Isolate)
 │   ├── integration_test.go       # builds the binary and exercises it end-to-end
 │   └── testutil_test.go          # shared test helpers
 └── internal/
@@ -71,6 +72,7 @@ src/
 | Go version | `1.22` |
 | CLI framework | `github.com/spf13/cobra` v1.8.1 |
 | YAML library | `gopkg.in/yaml.v3` |
+| Telemetry | `github.com/sahil87/shll/src/telemetry` v0.1.0 (standard library only); started once from `main` through `runWithPing`; see [cli/telemetry](/cli/telemetry.md). It links `net/http` into the binary: linux/amd64 with the release flags is 8,186,004 bytes without it and 14,397,193 bytes with it |
 | TTY detection | `golang.org/x/term` v0.27.0 (+ indirect `golang.org/x/sys` v0.28.0) (1x1u); pins mirror the sibling `idea`. The `go` directive stays at `1.22` deliberately — term v0.27.0 builds clean against it. |
 | Tests | Adjacent to source (`config.go` + `config_test.go`) |
 | Test fixtures | `testdata/` next to the tests that use them (per-package, not centralized) |
@@ -83,8 +85,9 @@ Each subcommand is exposed via a `func newXxxCmd() *cobra.Command` factory in it
 1. Builds `rootCmd := newRootCmd()`.
 2. Sets `rootCmd.Version = version` (the package-level `var version = "dev"`, overridden via `-ldflags "-X main.version=…"` at build time — see [build/local](/build/local.md)).
 3. Sets `rootForCompletion = rootCmd` (a package-level var used by `shell-init` to call `GenZshCompletion` / `GenBashCompletionV2` without threading rootCmd through the factory).
-4. Inspects `os.Args` for the hidden `--shim-plan` flag via `extractShimPlan`; if present, calls `os.Exit(runShimPlan(os.Stdout, os.Stderr, rest))` — classifying the user's argv and emitting the 3-keyword protocol **before cobra parses argv** (the action token after a selection, e.g. `git pull`, is an arbitrary child command line cobra must never parse). See [shim_plan.go](#shim_plango--the---shim-plan-classifier) below.
-5. Otherwise calls `rootCmd.Execute()`. Errors are mapped to exit codes via `translateExit`.
+4. Exits through `os.Exit(runWithPing(os.Args, func() int {...}))` — the single `os.Exit` call. `runWithPing` (`telemetry.go`) starts the toolkit usage ping, runs the closure, gives the ping its bounded wait, and returns the closure's code (see [cli/telemetry](/cli/telemetry.md)). The closure holds both ways the process ends:
+   - It inspects `os.Args` for the hidden `--shim-plan` flag via `extractShimPlan`; if present, it returns `runShimPlan(os.Stdout, os.Stderr, rest)` — classifying the user's argv and emitting the 3-keyword protocol **before cobra parses argv** (the action token after a selection, e.g. `git pull`, is an arbitrary child command line cobra must never parse). See [shim_plan.go](#shim_plango--the---shim-plan-classifier) below.
+   - Otherwise it calls `rootCmd.Execute()` and returns `translateExit(err)` for an error, or 0.
 
 `rootCmd` sets `SilenceUsage = true` and `SilenceErrors = true` so we control all stderr/exit emission via `translateExit`. The root uses `cobra.ArbitraryArgs` (no positional cap) and a `--all` bool flag; its `RunE` calls `runRoot(cmd, args, all)`, which implements the selection-first grammar (bare picker, plural selection, `where`/`cd`/`open` verbs, `pull`/`push`/`sync` action tokens, tool-form hint).
 
@@ -102,7 +105,7 @@ Note the `--shim-plan` classifier (`shim_plan.go`, handled pre-cobra in `main.go
 
 ## `shim_plan.go` — the `--shim-plan` classifier
 
-Houses the hidden `--shim-plan` dispatch core (gyo0): `extractShimPlan` (pre-cobra detection of the flag in `os.Args`), `runShimPlan` (top-level classifier), `classifySingular` / `classifyPlural` (per-selection-shape logic), `emitCD` / `emitRunInParent` (resolve a path and print the plan), `shimResolveErr` (mirrors `translateExit`'s code policy), and the protocol vocabulary as named constants (`planCD` / `planRunInParent` / `planPassthrough` / `shimPlanFlag` / `allSelectionFlag`) plus the `batchVerbs` set. `isKnownSubcommand` walks the **live** `newRootCmd().Commands()` — the single source of truth — so the shim hard-codes zero subcommand names; `isConfiguredGroupName` reuses `hasConfiguredGroup` (resolve.go) for the singular-vs-plural decision. The classifier NEVER execs the user's action — it only resolves a path and emits the fixed vocabulary (Constitution I — no injection surface). See [cli/subcommands § Shim ↔ binary protocol](/cli/subcommands.md#shim--binary---shim-plan-protocol) for the full classification contract.
+Houses the hidden `--shim-plan` dispatch core (gyo0): `extractShimPlan` (pre-cobra detection of the flag in `os.Args`), `runShimPlan` (top-level classifier), `classifySingular` / `classifyPlural` (per-selection-shape logic), `emitCD` / `emitRunInParent` (resolve a path and print the plan), `shimResolveErr` (mirrors `translateExit`'s code policy), and the protocol vocabulary as named constants (`planCD` / `planRunInParent` / `planPassthrough` / `shimPlanFlag` / `allSelectionFlag`) plus the `batchVerbs` set. `isBinaryVerb(verb)` names the actions the binary runs itself for a selection (`where`, `open`, or a batch verb); `classifySingular` uses it to choose PASSTHROUGH, and `pingArgs` (`telemetry.go`) uses it to tell a selection whose action the shim carries out from one the binary parses. `isKnownSubcommand` walks the **live** `newRootCmd().Commands()` — the single source of truth — so the shim hard-codes zero subcommand names; `isConfiguredGroupName` reuses `hasConfiguredGroup` (resolve.go) for the singular-vs-plural decision. The classifier NEVER execs the user's action — it only resolves a path and emits the fixed vocabulary (Constitution I — no injection surface). See [cli/subcommands § Shim ↔ binary protocol](/cli/subcommands.md#shim--binary---shim-plan-protocol) for the full classification contract.
 
 ## `batch_verb.go` — batch-verb action tokens
 

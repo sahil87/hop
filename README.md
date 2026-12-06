@@ -238,6 +238,14 @@ A flat list (`default` above) uses convention: each URL lands at `<code_root>/<o
 - **`hop <name> cursor` / `code` need a trailing `.`** — e.g. `hop dotfiles cursor .`. Not a hop quirk: both editors take `[paths...]` as positional args and, when invoked with none, restore the previously open folder instead of opening the cwd. The `.` is what tells them "open *this* directory." Tools that operate on cwd by default (`git status`, `terraform plan`, `ls`, `npm test`) don't need it.
 - **The `<name>/<wt>` suffix needs `wt` on `PATH`.** Hop shells out to `wt list --json` to resolve the worktree name (no state cached in `hop.yaml` — worktrees are wt's domain). Bare `hop <name>` queries never invoke wt. wt is not installed automatically — install it via [shll.ai](https://shll.ai) (`shll install wt`, or `curl -fsSL https://shll.ai/install | sh -s -- wt` if you don't have `shll`) or build from source.
 
+## Telemetry
+
+On each UTC day you use it, a released `hop` reports once that it ran: its name and version, the machine's OS and CPU type, how it was installed, and a random ID shared by the HexoKit tools on that machine. No repo names, paths, commands, or `hop.yaml` content. Shell startup, tab completion, `--help`, `--version`, and `hop update` don't count as use.
+
+Nothing is sent until 24 hours after the toolkit's one-time notice. A HexoKit tool prints it the first time one is used on a terminal, once per machine, and HexoKit shows the same notice in its UI. Nothing is sent in CI, or from a build that isn't stamped with a release version: a `just build` from source carries a release stamp only when it is made exactly on a release tag.
+
+Turn it off with `shll telemetry disable`, or set `DO_NOT_TRACK=1`. The public numbers are at [telemetry.hexokit.com](https://telemetry.hexokit.com), and the exact payload is in the [telemetry contract](https://github.com/sahil87/shll/blob/main/src/telemetry/contract-v1.md).
+
 ## Reference
 
 - `hop --help` — full subcommand listing (rendered online at [shll.ai/hop/commands](https://shll.ai/hop/commands/))
