@@ -8,5 +8,5 @@
 
 | File | Description |
 |------|-------------|
-| [package-layout](package-layout.md) | `src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, conventions |
+| [package-layout](package-layout.md) | `src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring and `main` exiting through `runWithPing`, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, telemetry dependency, conventions |
 | [wrapper-boundaries](wrapper-boundaries.md) | `internal/proc` security choke point (Run/RunGraceful/RunCapture/RunInteractive/RunForeground; RunGraceful = SIGTERM+grace cancel), `internal/fzf` wrapper, `internal/update` brew-handling timeout policy, `internal/yamled` comment-preserving YAML edits (atomic, written through symlinks), `internal/scan` git invocation routing |

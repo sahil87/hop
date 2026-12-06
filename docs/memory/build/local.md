@@ -52,6 +52,7 @@ echo "built: bin/hop (version: ${VERSION})"
   - Tagged: `v0.1.0`.
   - Post-tag commit: `v0.1.0-2-gabc123`.
   - No git history: `dev`.
+- The stamp also decides whether the binary may send a usage ping ([cli/telemetry](/cli/telemetry.md)). Only an exact `X.Y.Z` or `vX.Y.Z` stamp is a release. `dev` and `git describe` forms with a suffix (`v0.2.7-3-g4c55a96`), or a bare short SHA, are development builds and send nothing. Because `scripts/build.sh` stamps `git describe --tags --always`, a local build made exactly on a tagged commit carries a release stamp.
 
 ## `scripts/install.sh`
 

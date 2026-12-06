@@ -109,12 +109,20 @@ func classifySingular(out, errOut io.Writer, selection string, action []string) 
 	switch verb := action[0]; {
 	case verb == "cd":
 		return emitCD(out, errOut, selection)
-	case verb == "where" || verb == "open" || batchVerbs[verb]:
+	case isBinaryVerb(verb):
 		fmt.Fprintln(out, planPassthrough)
 		return 0
 	default:
 		return emitRunInParent(out, errOut, selection)
 	}
+}
+
+// isBinaryVerb reports whether verb is an action the binary carries out itself
+// for a selection (`where`, `open`, or a batch verb), so the shim passes the
+// invocation through. Every other action after a selection is `cd` or a
+// command the shim runs in the parent shell.
+func isBinaryVerb(verb string) bool {
+	return verb == "where" || verb == "open" || batchVerbs[verb]
 }
 
 // classifyPlural handles a plural selection (--all when all is true, else the

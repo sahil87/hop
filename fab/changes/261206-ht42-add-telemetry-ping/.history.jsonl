@@ -1,0 +1,26 @@
+{"action":"enter","driver":"fab-adopt","event":"stage-transition","stage":"intake","ts":"2026-12-06T15:21:13Z"}
+{"args":"adopt telemetry-ping branch","cmd":"fab-adopt","event":"command","ts":"2026-12-06T15:21:13Z"}
+{"delta":"+4.6","event":"confidence","score":4.6,"trigger":"calc-score","ts":"2026-12-06T15:23:41Z"}
+{"delta":"+0.0","event":"confidence","score":4.6,"trigger":"calc-score","ts":"2026-12-06T15:23:50Z"}
+{"action":"exit","duration_s":157,"event":"stage-transition","stage":"intake","state":"ready","ts":"2026-12-06T15:23:50Z"}
+{"action":"enter","event":"stage-transition","stage":"apply","ts":"2026-12-06T15:23:50Z"}
+{"action":"exit","duration_s":41,"event":"stage-transition","stage":"apply","state":"skipped","ts":"2026-12-06T15:24:31Z"}
+{"action":"enter","driver":"fab-adopt","event":"stage-transition","stage":"review","ts":"2026-12-06T15:24:31Z"}
+{"cmd":"fab-adopt","event":"command","ts":"2026-12-06T15:24:31Z"}
+{"action":"start","cli":"codex","effort":"high","event":"dispatch","kind":"fresh","model":"gpt-6.2-astra","run":"0bc76e0c","rung":"pane","stage":"review","ts":"2026-12-06T15:26:10Z"}
+{"action":"end","cli":"codex","duration_s":86,"effort":"high","event":"dispatch","kind":"fresh","model":"gpt-6.2-astra","run":"0bc76e0c","rung":"pane","stage":"review","state":"done","ts":"2026-12-06T15:27:36Z"}
+{"delta":"+0.0","event":"confidence","score":4.6,"trigger":"calc-score","ts":"2026-12-06T15:30:57Z"}
+{"action":"start","cli":"codex","effort":"high","event":"dispatch","kind":"continuation","model":"gpt-6.2-astra","run":"dc523f2d","rung":"pane","stage":"review","ts":"2026-12-06T15:31:19Z"}
+{"action":"end","cli":"codex","duration_s":50,"effort":"high","event":"dispatch","kind":"continuation","model":"gpt-6.2-astra","run":"dc523f2d","rung":"pane","stage":"review","state":"done","ts":"2026-12-06T15:32:09Z"}
+{"action":"exit","driver":"fab-adopt","duration_s":481,"event":"stage-transition","stage":"review","state":"done","ts":"2026-12-06T15:32:32Z"}
+{"action":"enter","driver":"fab-adopt","event":"stage-transition","stage":"hydrate","ts":"2026-12-06T15:32:32Z"}
+{"event":"review","result":"passed","ts":"2026-12-06T15:32:32Z"}
+{"action":"start","cli":"codex","effort":"xhigh","event":"dispatch","kind":"fresh","model":"gpt-6.2-sol","run":"20e9ec3c","rung":"pane","stage":"hydrate","ts":"2026-12-06T15:33:55Z"}
+{"action":"end","cli":"codex","duration_s":2,"effort":"xhigh","event":"dispatch","kind":"fresh","model":"gpt-6.2-sol","run":"20e9ec3c","rung":"pane","stage":"hydrate","state":"orphaned","ts":"2026-12-06T15:33:57Z"}
+{"action":"start","cli":"codex","effort":"xhigh","event":"dispatch","kind":"restart","model":"gpt-6.2-sol","run":"abff9c79","rung":"pane","stage":"hydrate","ts":"2026-12-06T15:34:21Z"}
+{"action":"end","cli":"codex","duration_s":63,"effort":"xhigh","event":"dispatch","kind":"restart","model":"gpt-6.2-sol","run":"abff9c79","rung":"pane","stage":"hydrate","state":"orphaned","ts":"2026-12-06T15:35:24Z"}
+{"action":"start","cli":"claude","effort":"high","event":"dispatch","kind":"fresh","model":"sonnet","run":"39f1fda3","rung":"native","stage":"hydrate","ts":"2026-12-06T15:35:33Z"}
+{"action":"end","cli":"claude","duration_s":119,"effort":"high","event":"dispatch","kind":"fresh","model":"sonnet","run":"39f1fda3","rung":"native","stage":"hydrate","state":"done","ts":"2026-12-06T15:37:32Z"}
+{"action":"exit","driver":"fab-adopt","duration_s":300,"event":"stage-transition","stage":"hydrate","state":"done","ts":"2026-12-06T15:37:32Z"}
+{"action":"enter","driver":"fab-adopt","event":"stage-transition","stage":"ship","ts":"2026-12-06T15:37:32Z"}
+{"action":"start","cli":"kimi","event":"dispatch","kind":"fresh","model":"openrouter/moonshotai/kimi-k3.1-pro","run":"d296544b","rung":"pane","stage":"ship","ts":"2026-12-06T15:38:23Z"}
