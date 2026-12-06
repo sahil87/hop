@@ -2,7 +2,7 @@ id: ht42
 name: 261206-ht42-add-telemetry-ping
 created: 2026-12-06T15:21:13Z
 created_by: sahil-noon
-change_type: docs
+change_type: feat
 issues: []
 progress:
     intake: done
@@ -52,6 +52,7 @@ true_impact:
         net: 230
     computed_at: "2026-12-06T15:39:30Z"
     computed_at_stage: ship
+change_type_source: explicit
 # base_branch: written by /git-branch or /fab-new when the change's branch is created (no placeholder here).
 # true_impact: lazily created on first stage-finish that computes it (no placeholder here).
-last_updated: 2026-12-06T15:39:30Z
+last_updated: 2026-12-06T15:40:15Z
