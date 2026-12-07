@@ -3,7 +3,7 @@ module github.com/sahil87/hop
 go 1.22
 
 require (
-	github.com/sahil87/shll/src/telemetry v0.2.0
+	github.com/sahil87/shll/src/telemetry v0.2.1
 	github.com/spf13/cobra v1.8.1
 	golang.org/x/term v0.27.0
 	gopkg.in/yaml.v3 v3.0.1
