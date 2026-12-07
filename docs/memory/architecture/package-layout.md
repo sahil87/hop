@@ -33,7 +33,7 @@ src/
 │   ├── config_rm.go              # canonical `hop rm [<name>]` (newRmCmd) + hidden alias `hop config rm` (newConfigRmCmd), both backed by the shared runRm(cmd, cmdName, stale, name) — fzf picker (pickOne seam) + path-column map-back, OR resolveByName for the positional path, then the shared removeRepo → yamled.RemoveURL
 │   ├── help_dump.go              # hidden `hop help-dump` producer — Doc/Node structs, cobra-tree walk, buildHelpDoc(cmd.Root())
 │   ├── skill.go                  # visible `hop skill` — newSkillCmd writes the embedded skill.md agent bundle verbatim to stdout (armh)
-│   ├── *_test.go                 # adjacent unit tests (incl. shim_plan_test.go — classifier CD/RUN_IN_PARENT/PASSTHROUGH/plural-guard tests; telemetry_test.go — runWithPing/pingArgs against a local collector via telemetrytest.Isolate)
+│   ├── *_test.go                 # adjacent unit tests (incl. shim_plan_test.go — classifier CD/RUN_IN_PARENT/PASSTHROUGH/plural-guard tests; telemetry_test.go — runWithPing/pingArgs against a local collector via telemetrytest.Isolate, and the check that the binary links no net/http or crypto/tls)
 │   ├── integration_test.go       # builds the binary and exercises it end-to-end
 │   └── testutil_test.go          # shared test helpers
 └── internal/
@@ -72,7 +72,7 @@ src/
 | Go version | `1.22` |
 | CLI framework | `github.com/spf13/cobra` v1.8.1 |
 | YAML library | `gopkg.in/yaml.v3` |
-| Telemetry | `github.com/sahil87/shll/src/telemetry` v0.1.0 (standard library only); started once from `main` through `runWithPing`; see [cli/telemetry](/cli/telemetry.md). It links `net/http` into the binary: linux/amd64 with the release flags is 8,186,004 bytes without it and 14,397,193 bytes with it |
+| Telemetry | `github.com/sahil87/shll/src/telemetry` v0.2.0 (standard library only); started once from `main` through `runWithPing`; see [cli/telemetry](/cli/telemetry.md). The package hop imports makes no network request and links no network code: `net/http` and `crypto/tls` are absent from `go list -deps ./cmd/hop`, which `TestHopBinaryLinksNoNetworkCode` pins. linux/amd64 with the release flags (go1.27.4) is 8,283,434 bytes, against 8,186,004 bytes without the library |
 | TTY detection | `golang.org/x/term` v0.27.0 (+ indirect `golang.org/x/sys` v0.28.0) (1x1u); pins mirror the sibling `idea`. The `go` directive stays at `1.22` deliberately — term v0.27.0 builds clean against it. |
 | Tests | Adjacent to source (`config.go` + `config_test.go`) |
 | Test fixtures | `testdata/` next to the tests that use them (per-package, not centralized) |
@@ -85,7 +85,7 @@ Each subcommand is exposed via a `func newXxxCmd() *cobra.Command` factory in it
 1. Builds `rootCmd := newRootCmd()`.
 2. Sets `rootCmd.Version = version` (the package-level `var version = "dev"`, overridden via `-ldflags "-X main.version=…"` at build time — see [build/local](/build/local.md)).
 3. Sets `rootForCompletion = rootCmd` (a package-level var used by `shell-init` to call `GenZshCompletion` / `GenBashCompletionV2` without threading rootCmd through the factory).
-4. Exits through `os.Exit(runWithPing(os.Args, func() int {...}))` — the single `os.Exit` call. `runWithPing` (`telemetry.go`) starts the toolkit usage ping, runs the closure, gives the ping its bounded wait, and returns the closure's code (see [cli/telemetry](/cli/telemetry.md)). The closure holds both ways the process ends:
+4. Exits through `os.Exit(runWithPing(os.Args, func() int {...}))` — the single `os.Exit` call. `runWithPing` (`telemetry.go`) records the use for the toolkit usage ping, runs the closure, and returns the closure's code; it makes no network request and has nothing to wait for at exit (see [cli/telemetry](/cli/telemetry.md)). The closure holds both ways the process ends:
    - It inspects `os.Args` for the hidden `--shim-plan` flag via `extractShimPlan`; if present, it returns `runShimPlan(os.Stdout, os.Stderr, rest)` — classifying the user's argv and emitting the 3-keyword protocol **before cobra parses argv** (the action token after a selection, e.g. `git pull`, is an arbitrary child command line cobra must never parse). See [shim_plan.go](#shim_plango--the---shim-plan-classifier) below.
    - Otherwise it calls `rootCmd.Execute()` and returns `translateExit(err)` for an error, or 0.
 

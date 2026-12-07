@@ -20,6 +20,8 @@ grep --include='*.go' --exclude='*_test.go' -rn 'exec\.Command\b' src/
 
 Test files (`*_test.go`) MAY use `os/exec` directly — to spawn the built binary in integration tests, or to set up local git fixtures (e.g., `git init --bare` for ad-hoc URL clone tests). The audits scope to non-test code.
 
+One process is started outside `internal/proc`, and not by hop's own code: `shll telemetry flush`, which the shared telemetry library (`github.com/sahil87/shll/src/telemetry`, a dependency, so outside the audits above) starts detached after it records a use. Constitution Principle I names it as the only exception: a fixed, explicit argument slice, no shell, null input and output, no context or timeout from hop, and hop neither waits for it nor reads from it. See [cli/telemetry](/cli/telemetry.md).
+
 ### API
 
 | Symbol | Signature |
