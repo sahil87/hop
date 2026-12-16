@@ -262,3 +262,20 @@ func TestRunCaptureBothNotFound(t *testing.T) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
+
+func TestLookPathFound(t *testing.T) {
+	path, err := LookPath("sh")
+	if err != nil {
+		t.Fatalf("LookPath(sh): %v", err)
+	}
+	if path == "" {
+		t.Fatal("expected non-empty path for sh")
+	}
+}
+
+func TestLookPathNotFound(t *testing.T) {
+	_, err := LookPath("this-binary-does-not-exist-xyz123")
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}

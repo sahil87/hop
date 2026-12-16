@@ -1,5 +1,5 @@
 ---
-description: "tag-driven GitHub Actions release workflow; cross-compile matrix; homebrew-tap update via formula template; shll.ai help-reference pull model (2026-06-03 transport inversion); scripts/release.sh"
+description: "tag-driven GitHub Actions release workflow; cross-compile matrix + checksums.txt; homebrew-tap update via formula template; shll.ai help-reference pull model; scripts/release.sh"
 type: memory
 ---
 # Release Pipeline
@@ -50,9 +50,9 @@ Single job (`release`) on `ubuntu-latest`, `permissions: contents: write` (no ot
 4. **Extract version from tag** — sets two outputs; on a `workflow_dispatch` run the tag comes from the `Create tag` step's output, otherwise from `${GITHUB_REF#refs/tags/}`:
    - `tag` (with `v` prefix, e.g. `v0.0.1`) — used for ldflags injection.
    - `version` (without prefix, e.g. `0.0.1`) — used for `sed` substitution into the formula.
-5. **Cross-compile** — loops over `darwin/arm64 darwin/amd64 linux/arm64 linux/amd64`, building with `CGO_ENABLED=0` and `-ldflags "-X main.version=${tag}"`. Each binary is tarred via `tar -czf "dist/${output}.tar.gz" -C "dist/${output}" hop` — archives contain only the `hop` binary (no LICENSE/README inside).
+5. **Cross-compile** — loops over `darwin/arm64 darwin/amd64 linux/arm64 linux/amd64`, building with `CGO_ENABLED=0` and `-ldflags "-X main.version=${tag}"`. Each binary is tarred via `tar -czf "../dist/${output}.tar.gz" -C "../dist/${output}" hop` — archives contain only the `hop` binary (no LICENSE/README inside). After the loop finishes, generates `dist/checksums.txt` via `(cd ../dist && LC_ALL=C sha256sum hop-*.tar.gz > checksums.txt)` for fail-closed SHA256 verification by `shll`'s direct installer.
 6. **Determine release notes base tag** — minor-aware logic: if the patch component is `0` (minor bump), `base_tag` is set to the earliest tag matching `v{major}.{minor-1}.*` (sorted by `version:refname`, head -1), so v0.2.0's notes span the entire 0.1.x series. For patch bumps and major bumps, `base_tag` is left unset (default behavior: compare against the immediate previous tag).
-7. **Create GitHub Release** via `softprops/action-gh-release` with `files: dist/*.tar.gz`, `generate_release_notes: true`, and `previous_tag: ${{ steps.release-base.outputs.base_tag }}`.
+7. **Create GitHub Release** via `softprops/action-gh-release` with `files:` uploading both `dist/*.tar.gz` and `dist/checksums.txt`, `generate_release_notes: true`, and `previous_tag: ${{ steps.release-base.outputs.base_tag }}`.
 8. **Update Homebrew tap** — see Formula template below. This is the **final** step of the job.
 
 ## Action SHAs
@@ -111,7 +111,7 @@ One-time setup per repo:
 
 1. `just release [patch|minor|major]` (default `patch`) on a clean working tree, on a branch.
 2. Watch the workflow at `https://github.com/sahil87/hop/actions`.
-3. Verify the GitHub Release page shows four `hop-{os}-{arch}.tar.gz` assets (no separate `checksums.txt` is published).
+3. Verify the GitHub Release page shows all four `hop-{os}-{arch}.tar.gz` assets and `checksums.txt`.
 4. Verify `sahil87/homebrew-tap` got a new commit adding/updating `Formula/hop.rb` authored by `github-actions[bot]`.
 5. Smoke test in a clean shell: `brew install sahil87/tap/hop && hop --version` should print `hop version v<version>`.
 

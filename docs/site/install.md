@@ -119,7 +119,7 @@ hop keeps **no** database or cache — every invocation re-reads this YAML and r
 hop update
 ```
 
-When hop was installed via Homebrew, `hop update` self-upgrades through brew. When it was installed from source or a release tarball, it prints a hint (re-run `just install`, or grab the latest release) and exits without invoking brew — so it never fights your install method.
+When hop was installed via `shll` (or via Homebrew on a host with `shll`), `hop update` delegates to `shll update hop`. On a standalone Homebrew host without `shll`, it falls back to Homebrew (`brew upgrade sahil87/tap/hop`). When it was installed from source or a release tarball, it prints a hint and exits without invoking `shll` or `brew` — so it never fights your install method.
 
 ## Next steps
 

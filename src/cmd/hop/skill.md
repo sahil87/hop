@@ -33,7 +33,7 @@ Grammar: `hop <selection> <action>`. `<selection>` = a repo name (case-insensiti
 | `hop rm [<name>] [--dry-run] [--stale]` | Remove a repo from `hop.yaml`. `--dry-run` previews without writing. |
 | `hop config init\|where\|print` | Bootstrap / locate / print `hop.yaml`. |
 | `hop shell-init <zsh\|bash>` | Emit the shell integration (see below). |
-| `hop update` | Self-update via Homebrew. |
+| `hop update` | Self-update via `shll` (or Homebrew fallback). |
 
 ## Composition patterns (principle №7)
 

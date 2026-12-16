@@ -1,0 +1,20 @@
+{"action":"enter","driver":"fab-new","event":"stage-transition","stage":"intake","ts":"2026-12-16T17:41:39Z"}
+{"args":"Execute step U6 (Flip hop update to delegate up to shll update hop + upload checksums.txt in .github/workflows/release.yml) of plan 26-12-16-fast-host-link-and-direct-install.md","cmd":"fab-new","event":"command","ts":"2026-12-16T17:41:39Z"}
+{"delta":"+4.9","event":"confidence","score":4.9,"trigger":"calc-score","ts":"2026-12-16T17:43:15Z"}
+{"action":"exit","duration_s":102,"event":"stage-transition","stage":"intake","state":"ready","ts":"2026-12-16T17:43:21Z"}
+{"cmd":"fab-fff","event":"command","ts":"2026-12-16T18:00:00Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"apply","ts":"2026-12-16T18:00:12Z"}
+{"action":"done","event":"task","task":"T001","ts":"2026-12-16T18:01:19Z"}
+{"action":"done","event":"task","task":"T002","ts":"2026-12-16T18:02:45Z"}
+{"action":"done","event":"task","task":"T003","ts":"2026-12-16T18:03:39Z"}
+{"action":"done","event":"task","task":"T004","ts":"2026-12-16T18:04:04Z"}
+{"action":"exit","driver":"fab-fff","duration_s":253,"event":"stage-transition","stage":"apply","state":"done","ts":"2026-12-16T18:04:25Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"review","ts":"2026-12-16T18:04:25Z"}
+{"action":"start","cli":"pi","effort":"high","event":"dispatch","kind":"fresh","model":"google-vertex/gemini-4-neon","run":"ce93c631","rung":"pane","stage":"review","ts":"2026-12-16T18:05:30Z"}
+{"action":"end","cli":"pi","duration_s":165,"effort":"high","event":"dispatch","kind":"fresh","model":"google-vertex/gemini-4-neon","run":"ce93c631","rung":"pane","stage":"review","state":"done","ts":"2026-12-16T18:08:15Z"}
+{"action":"exit","driver":"fab-fff","duration_s":243,"event":"stage-transition","stage":"review","state":"done","ts":"2026-12-16T18:08:28Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"hydrate","ts":"2026-12-16T18:08:28Z"}
+{"event":"review","result":"passed","ts":"2026-12-16T18:08:28Z"}
+{"action":"exit","driver":"fab-fff","duration_s":120,"event":"stage-transition","stage":"hydrate","state":"done","ts":"2026-12-16T18:10:28Z"}
+{"action":"enter","driver":"fab-fff","event":"stage-transition","stage":"ship","ts":"2026-12-16T18:10:28Z"}
+{"action":"exit","driver":"git-pr","duration_s":61,"event":"stage-transition","stage":"ship","state":"done","ts":"2026-12-16T18:11:29Z"}

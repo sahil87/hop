@@ -82,7 +82,7 @@ The `/<wt-name>` resolves via `wt list --json`, so wt must be on `PATH` for any 
 
 ## Other ways to install
 
-To upgrade later, run `hop update` — self-upgrades via Homebrew. When `hop` was installed from source or a release tarball, it prints a hint and exits without invoking brew.
+To upgrade later, run `hop update` — delegates to `shll update hop` (falling back to Homebrew on standalone `/Cellar/` installs without `shll`). When `hop` was installed from source or a release tarball, it prints a hint and exits without invoking `shll` or `brew`.
 
 ### From source
 

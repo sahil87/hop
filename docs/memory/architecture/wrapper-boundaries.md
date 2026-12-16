@@ -1,5 +1,5 @@
 ---
-description: "`internal/proc` security choke point (Run/RunGraceful/RunCapture/RunInteractive/RunForeground; RunGraceful = SIGTERM+grace cancel), `internal/fzf` wrapper, `internal/update` brew-handling timeout policy, `internal/yamled` comment-preserving YAML edits (atomic, written through symlinks), `internal/scan` git invocation routing"
+description: "`internal/proc` security choke point (LookPath/Run/RunGraceful/RunCapture/RunInteractive/RunForeground; RunGraceful = SIGTERM+grace cancel), `internal/fzf` wrapper, `internal/update` shll delegation and Homebrew fallback, `internal/yamled` comment-preserving YAML edits (atomic, written through symlinks), `internal/scan` git invocation routing"
 type: memory
 ---
 # Wrapper Boundaries
@@ -26,6 +26,7 @@ One process is started outside `internal/proc`, and not by hop's own code: `shll
 
 | Symbol | Signature |
 |---|---|
+| `LookPath(file string) (string, error)` | Searches `PATH` for `file` via `exec.LookPath`, mapping `exec.ErrNotFound` to `ErrNotFound` so callers stay outside `os/exec` (Constitution Principle I). Used by `internal/update` to probe for `shll`. |
 | `Run(ctx, name, args...) ([]byte, error)` | Non-interactive. Captures stdout to bytes; stderr passes through to parent. On context cancellation the subprocess is SIGKILL'd (`exec.CommandContext` default). |
 | `RunGraceful(ctx, name, args...) ([]byte, error)` | `Run` with **graceful** context cancellation: sets `cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }` and `cmd.WaitDelay = gracefulWaitDelay` so a cancelled context delivers **SIGTERM + a grace period** before Go escalates to a kill — never the default SIGKILL-first. Captures stdout; stderr passes through. For subprocesses that must not be hard-killed mid-transaction — `internal/update`'s captured `brew update` (mutates tap git state) and `brew info` both route through it. Unix-only signal semantics (Windows unsupported, Constitution § Cross-Platform Behavior). |
 | `RunCapture(ctx, dir, name, args...) ([]byte, error)` | `Run` with an explicit `cmd.Dir`. Captures stdout, stderr passes through. Used by `internal/scan` for `git remote` / `git remote get-url` invocations scoped to a discovered repo's working tree (cmd.Dir is preferred over `git -C` so the subprocess sees the canonical cwd directly). |
@@ -48,22 +49,21 @@ Every runner uses `exec.CommandContext(ctx, name, args...)` — never `exec.Comm
 
 Why a dedicated package: the invocation is non-trivial (multiple flags, stdin piping, query prefill) and used by 5+ subcommands. Worth one file.
 
-## `internal/update` — Homebrew self-update
+## `internal/update` — `shll` delegation and Homebrew fallback
 
 `Run(currentVersion string, skipBrewUpdate bool, out, errOut io.Writer) error`:
 
-- Detects whether the binary was installed via Homebrew by walking `os.Executable()` through `filepath.EvalSymlinks` and checking for `/Cellar/` in the resolved path. Non-brew installs print a manual-update hint to `out` and return nil (exit 0).
-- Refreshes the brew index (`brew update --quiet`, `brewUpdateTimeout` = 10-minute generous bound, via `proc.RunGraceful`). Skipped when `skipBrewUpdate` is true (threaded from the `--skip-brew-update` flag) — the only step the flag affects; the version check and upgrade always run.
-- Queries the latest tap formula version (`brew info --json=v2 sahil87/tap/hop`, `brewInfoTimeout` = 30s, also via `proc.RunGraceful`; parses `formulae[0].versions.stable`).
-- Compares against `currentVersion` after stripping any leading `v` (binary reports `v0.0.3`, brew reports `0.0.3`).
-- On mismatch, runs `brew upgrade sahil87/tap/hop` with **no deadline** (`context.Background()`) via `proc.RunForeground` so brew's progress streams through and the user can Ctrl-C.
-- All `brew` invocations route through `internal/proc` (Constitution Principle I).
+- Classifies install origin via `isShllManaged()` (inspecting both `os.Executable()` and `filepath.EvalSymlinks` for `/shll/libexec/`, `/shll/bin/`, or `$SHLL_HOME/{libexec,bin}/`) and `isBrewInstalled()` (`/Cellar/` in the symlink-resolved path). Dev builds outside both paths print a manual-update hint to `out` and return `nil` (exit 0).
+- When `shllManaged || brewInstalled` and `proc.LookPath("shll")` succeeds, delegates foreground to `shll update hop` via `proc.RunForeground(context.Background(), "", shllPath, "update", "hop")` (migrating Homebrew installs when `shll` is present). `skipBrewUpdate` is a silent no-op on this path. Non-zero exit codes return `*ExitError{Code: code}`, which `cmd/hop/update.go` translates to `&errExitCode{code}` without printing a duplicate error line.
+- When `shll` is absent from `PATH` and `brewInstalled` is true, runs the standalone Homebrew fallback: refreshes the tap index (`brew update --quiet`, `brewUpdateTimeout` = 10-minute generous bound via `proc.RunGraceful`, skipped when `skipBrewUpdate` is true), queries `brew info --json=v2 sahil87/tap/hop` (`brewInfoTimeout` = 30s via `proc.RunGraceful`), short-circuits on matching normalized versions, and runs unbounded foreground `brew upgrade sahil87/tap/hop` via `proc.RunForeground` (`context.Background()`).
+- When `shll` is absent from `PATH` and `shllManaged && !brewInstalled`, writes `hop update: shll not found on PATH (required to update a shll-managed install).` to `errOut` and returns `proc.ErrNotFound`.
+- All `PATH` lookups and subprocess invocations (`shll` and `brew`) route through `internal/proc` (Constitution Principle I).
 
-**Brew-handling timeout policy** (shll update standard's brew-handling clause): brew must never be SIGKILL'd mid-transaction — a kill landing between `brew unlink` and `brew link` corrupts the keg. The mutating calls route through `proc.RunGraceful` (SIGTERM + grace), and the foreground `brew upgrade` carries no bound at all (inherited stdio, user-initiated Ctrl-C is the only interruption). `brew update` gets a generous 10-minute graceful bound (no visible progress, so an unbounded hang would look frozen — but it mutates tap git state, so it must cancel gracefully); the read-only `brew info` keeps a short 30s bound and rides the same graceful path for consistency. There is no `brewUpgradeTimeout` constant — the upgrade is unbounded by design.
+**Brew-handling timeout policy** (shll update standard's brew-handling clause): on the Homebrew fallback path, brew must never be SIGKILL'd mid-transaction — a kill landing between `brew unlink` and `brew link` corrupts the keg. The mutating calls route through `proc.RunGraceful` (SIGTERM + grace), and the foreground `brew upgrade` carries no bound at all (inherited stdio, user-initiated Ctrl-C is the only interruption). `brew update` gets a generous 10-minute graceful bound; the read-only `brew info` keeps a short 30s graceful bound.
 
-Stream routing — `out` and `errOut` receive **only the wrapper messages this package emits** ("Current version:", "Already up to date.", error hints). Subprocess stdout/stderr from `brew update`, `brew info`, and `brew upgrade` is intentionally NOT routed through these writers — `internal/proc` owns subprocess streams (`proc.Run` pipes child stderr to the parent's `os.Stderr`; `proc.RunForeground` inherits all three streams). The split is deliberate: subprocess streams are tty-aware (brew prints colored progress); wrapper messages are small and may be redirected for tests or embedding. Production callers pass `os.Stdout` / `os.Stderr` to keep both consistent.
+Stream routing — `out` and `errOut` receive **only the wrapper messages this package emits** (manual-update hints, Homebrew fallback status lines, error hints). Subprocess stdout/stderr from `shll` and `brew` is owned by `internal/proc` (`proc.RunGraceful` pipes stderr to `os.Stderr`; `proc.RunForeground` inherits all three streams). Production callers pass `os.Stdout` / `os.Stderr` to keep both consistent.
 
-Error contract — when `brew` is missing on PATH, `Run` writes `hop update: brew not found on PATH.` to `errOut` and returns `proc.ErrNotFound`. The cobra wrapper in `cmd/hop/update.go` catches this with `errors.Is` and converts to `errSilent` so `translateExit` does not also print the underlying "binary not found on PATH" message.
+Error contract — missing `shll` (on a `shll`-managed install) or missing `brew` (on the Homebrew fallback) writes a single hint line to `errOut` and returns `proc.ErrNotFound`; `cmd/hop/update.go` converts `proc.ErrNotFound` to `errSilent` so `translateExit` does not print a second error line. Non-zero exit codes from `shll update hop` return `*ExitError` and propagate through `&errExitCode`.
 
 Formula name: **`sahil87/tap/hop` (fully qualified)** to dodge a name collision with the Homebrew core `hop` cask (an HWP document viewer).
 
@@ -224,3 +224,23 @@ The `pull`/`push`/`sync` batch verbs (action tokens; gyo0) compose a third primi
 **Rejected**: A `grace time.Duration` parameter on `RunGraceful` — surfaces a knob no caller needs to vary.
 
 *Introduced by*: 260719-g94r-shll-update-version-shell-init-conformance
+
+### Typed `update.ExitError` for delegated exit-code passthrough
+
+**Decision**: Export `ExitError{Code int}` in `internal/update` and translate it to `&errExitCode{code}` in `cmd/hop/update.go`.
+
+**Why**: Keeps `internal/update` decoupled from cobra/`main` sentinels while returning `shll update hop`'s exact exit code without printing a duplicate error message after `shll` already wrote to stderr.
+
+**Rejected**: Returning `fmt.Errorf("shll update exited with code %d", code)` — collapses all non-zero exit codes to `1` and double-prints an error line on stderr.
+
+*Introduced by*: 261216-cxyg-delegate-update-to-shll-and-checksums
+
+### Dual raw and symlink-resolved path check for `isShllManaged`
+
+**Decision**: Inspect both `os.Executable()` and `filepath.EvalSymlinks` against `/shll/libexec/`, `/shll/bin/`, and (when set) `$SHLL_HOME/libexec/` and `$SHLL_HOME/bin/`.
+
+**Why**: `shll` installs `bin/hop` as a symlink into `libexec/hop/<ver>/hop` and supports `SHLL_HOME` overrides for custom roots and tests; inspecting both paths catches standard XDG installs, custom `SHLL_HOME` roots, and direct `bin/` installs without false positives on `/Cellar/` or dev builds.
+
+**Rejected**: Checking only `filepath.EvalSymlinks` against a hardcoded `$HOME/.local/share/shll/` prefix — breaks under `XDG_DATA_HOME` or `SHLL_HOME` overrides.
+
+*Introduced by*: 261216-cxyg-delegate-update-to-shll-and-checksums

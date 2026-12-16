@@ -15,9 +15,23 @@ import (
 	"time"
 )
 
-// ErrNotFound is returned by Run/RunInteractive when the named binary is not on PATH.
+// ErrNotFound is returned by LookPath/Run/RunInteractive when the named binary is not on PATH.
 // Callers can match this with errors.Is to produce install-hint messages.
 var ErrNotFound = errors.New("binary not found on PATH")
+
+// LookPath searches PATH for an executable named file. Returns ErrNotFound
+// when the binary is not on PATH so callers stay outside os/exec (Constitution
+// Principle I).
+func LookPath(file string) (string, error) {
+	path, err := exec.LookPath(file)
+	if err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	return path, nil
+}
 
 // Run invokes name with args using exec.CommandContext, returns stdout as bytes.
 // stderr passes through to the parent's stderr so subprocess error messages reach the user.
