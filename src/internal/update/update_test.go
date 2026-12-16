@@ -3,10 +3,31 @@ package update
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sahil87/hop/internal/proc"
 )
+
+func saveUpdateSeams(t *testing.T) {
+	t.Helper()
+	origShllManaged := shllManagedCheck
+	origBrewInstalled := brewInstalledCheck
+	origShllLookPath := shllLookPath
+	origShllForeground := shllRunForeground
+	origBrewRun := brewRun
+	origBrewForeground := brewRunForeground
+	t.Cleanup(func() {
+		shllManagedCheck = origShllManaged
+		brewInstalledCheck = origBrewInstalled
+		shllLookPath = origShllLookPath
+		shllRunForeground = origShllForeground
+		brewRun = origBrewRun
+		brewRunForeground = origBrewForeground
+	})
+}
 
 func TestNormalizeVersion(t *testing.T) {
 	cases := []struct {
@@ -25,23 +46,95 @@ func TestNormalizeVersion(t *testing.T) {
 	}
 }
 
-// TestRunNonBrewInstall confirms that when the running binary is NOT installed
-// via Homebrew, Run prints a manual-update hint to its `out` writer and
-// returns nil without invoking brew. We cannot easily simulate "brew install"
-// inside the test process, but we CAN observe that go's `go test` binary
-// doesn't live under /Cellar/, so isBrewInstalled returns false here — making
-// this assertion stable in CI and on developer machines.
-func TestRunNonBrewInstall(t *testing.T) {
-	if isBrewInstalled() {
-		t.Skip("test binary appears to be brew-installed; non-brew code path not exercised")
+func TestIsShllPath(t *testing.T) {
+	cases := []struct {
+		name     string
+		path     string
+		shllHome string
+		want     bool
+	}{
+		{
+			name: "standard libexec target",
+			path: "/home/u/.local/share/shll/libexec/hop/0.1.0/hop",
+			want: true,
+		},
+		{
+			name: "standard bin symlink",
+			path: "/home/u/.local/share/shll/bin/hop",
+			want: true,
+		},
+		{
+			name:     "custom SHLL_HOME libexec",
+			path:     "/tmp/custom-home/libexec/hop/0.1.0/hop",
+			shllHome: "/tmp/custom-home",
+			want:     true,
+		},
+		{
+			name:     "custom SHLL_HOME bin with trailing slash",
+			path:     "/tmp/custom-home/bin/hop",
+			shllHome: "/tmp/custom-home/",
+			want:     true,
+		},
+		{
+			name:     "custom SHLL_HOME does not match sibling prefix",
+			path:     "/tmp/custom-home-other/bin/hop",
+			shllHome: "/tmp/custom-home",
+			want:     false,
+		},
+		{
+			name: "homebrew cellar",
+			path: "/opt/homebrew/Cellar/hop/0.1.0/bin/hop",
+			want: false,
+		},
+		{
+			name: "dev build",
+			path: "/home/u/code/hop/bin/hop",
+			want: false,
+		},
+		{
+			name: "unrelated directory mentioning shll in filename",
+			path: "/tmp/not-shll-bin/hop",
+			want: false,
+		},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isShllPath(tc.path, tc.shllHome); got != tc.want {
+				t.Errorf("isShllPath(%q, %q) = %v, want %v", tc.path, tc.shllHome, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRunDevBuildDegradesCleanly confirms that when the running binary is
+// neither shll-managed nor Homebrew-installed, Run prints manual-update
+// guidance to out and returns nil without invoking shll or brew.
+func TestRunDevBuildDegradesCleanly(t *testing.T) {
+	if isShllManaged() || isBrewInstalled() {
+		t.Skip("test binary appears managed; dev-build code path not exercised")
+	}
+	saveUpdateSeams(t)
+	shllLookPath = func() (string, error) {
+		t.Fatal("shllLookPath must not be called for a dev build")
+		return "", nil
+	}
+	shllRunForeground = func(context.Context, string, string, ...string) (int, error) {
+		t.Fatal("shllRunForeground must not be called for a dev build")
+		return 0, nil
+	}
+	brewRun = func(context.Context, string, ...string) ([]byte, error) {
+		t.Fatal("brewRun must not be called for a dev build")
+		return nil, nil
+	}
+
 	var stdout, stderr bytes.Buffer
 	if err := Run("v0.0.3", false, &stdout, &stderr); err != nil {
-		t.Fatalf("Run on non-brew install returned err: %v", err)
+		t.Fatalf("Run on dev build returned err: %v", err)
 	}
 	out := stdout.String()
 	for _, want := range []string{
-		"v0.0.3 was not installed via Homebrew",
+		"v0.0.3 was not installed via shll or Homebrew",
+		"https://shll.ai/install",
 		"brew install sahil87/tap/hop",
 	} {
 		if !strings.Contains(out, want) {
@@ -53,40 +146,136 @@ func TestRunNonBrewInstall(t *testing.T) {
 	}
 }
 
-// TestRunSkipBrewUpdate verifies the --skip-brew-update semantics by overriding
-// the package's brew-invocation seams with a recorder. The recorder forces the
-// brew code path (brewInstalledCheck → true) and reports a NEWER stable version
-// than currentVersion via the `brew info --json=v2` stub, so the up-to-date
-// short-circuit is NOT hit and the upgrade runs. It asserts both directions:
-// with the flag set, `brew update` is omitted but `brew upgrade` still runs;
-// with the flag absent (default), both `brew update` and `brew upgrade` run.
-func TestRunSkipBrewUpdate(t *testing.T) {
-	// recorder accumulates a normalized "name args..." string per invocation.
-	var recorded []string
+func TestRunDelegatesToShll(t *testing.T) {
+	t.Run("shll-managed exit 0", func(t *testing.T) {
+		saveUpdateSeams(t)
+		shllManagedCheck = func() bool { return true }
+		brewInstalledCheck = func() bool { return false }
+		shllLookPath = func() (string, error) { return "/usr/local/bin/shll", nil }
 
-	// brewInfoJSON reports a stable version ("0.0.2") newer than the
-	// currentVersion ("v0.0.1") passed to Run, so normalizeVersion equality
-	// is false and Run proceeds to the upgrade step.
+		var gotName string
+		var gotArgs []string
+		shllRunForeground = func(ctx context.Context, dir, name string, args ...string) (int, error) {
+			if _, hasDeadline := ctx.Deadline(); hasDeadline {
+				t.Errorf("expected no deadline on foreground shll update")
+			}
+			if dir != "" {
+				t.Errorf("expected empty dir, got %q", dir)
+			}
+			gotName = name
+			gotArgs = args
+			return 0, nil
+		}
+		brewRun = func(context.Context, string, ...string) ([]byte, error) {
+			t.Fatal("brewRun must not be called when delegating to shll")
+			return nil, nil
+		}
+
+		var stdout, stderr bytes.Buffer
+		if err := Run("v0.1.0", false, &stdout, &stderr); err != nil {
+			t.Fatalf("Run returned err: %v", err)
+		}
+		if gotName != "/usr/local/bin/shll" || strings.Join(gotArgs, " ") != "update hop" {
+			t.Fatalf("expected '/usr/local/bin/shll update hop', got %q %v", gotName, gotArgs)
+		}
+	})
+
+	t.Run("shll-managed skipBrewUpdate is no-op and non-zero exit propagates", func(t *testing.T) {
+		saveUpdateSeams(t)
+		shllManagedCheck = func() bool { return true }
+		brewInstalledCheck = func() bool { return false }
+		shllLookPath = func() (string, error) { return "/opt/shll/bin/shll", nil }
+
+		var gotArgs []string
+		shllRunForeground = func(_ context.Context, _, _ string, args ...string) (int, error) {
+			gotArgs = args
+			return 2, nil
+		}
+		brewRun = func(context.Context, string, ...string) ([]byte, error) {
+			t.Fatal("brewRun must not be called when delegating to shll")
+			return nil, nil
+		}
+
+		var stdout, stderr bytes.Buffer
+		err := Run("v0.1.0", true, &stdout, &stderr)
+		var exitErr *ExitError
+		if !errors.As(err, &exitErr) {
+			t.Fatalf("expected *ExitError, got %T (%v)", err, err)
+		}
+		if exitErr.Code != 2 {
+			t.Fatalf("expected exit code 2, got %d", exitErr.Code)
+		}
+		if strings.Join(gotArgs, " ") != "update hop" {
+			t.Fatalf("expected args [update hop], got %v", gotArgs)
+		}
+	})
+
+	t.Run("brew-installed migrates via shll when shll is on PATH", func(t *testing.T) {
+		saveUpdateSeams(t)
+		shllManagedCheck = func() bool { return false }
+		brewInstalledCheck = func() bool { return true }
+		shllLookPath = func() (string, error) { return "/home/u/.local/share/shll/bin/shll", nil }
+
+		var invoked string
+		shllRunForeground = func(_ context.Context, _, name string, args ...string) (int, error) {
+			invoked = name + " " + strings.Join(args, " ")
+			return 0, nil
+		}
+		brewRun = func(context.Context, string, ...string) ([]byte, error) {
+			t.Fatal("brewRun must not be called when shll is available to migrate")
+			return nil, nil
+		}
+		brewRunForeground = func(context.Context, string, string, ...string) (int, error) {
+			t.Fatal("brewRunForeground must not be called when shll is available to migrate")
+			return 0, nil
+		}
+
+		var stdout, stderr bytes.Buffer
+		if err := Run("v0.1.0", false, &stdout, &stderr); err != nil {
+			t.Fatalf("Run returned err: %v", err)
+		}
+		if invoked != "/home/u/.local/share/shll/bin/shll update hop" {
+			t.Fatalf("expected shll delegation, got %q", invoked)
+		}
+	})
+
+	t.Run("shll-managed with shll missing prints hint and returns ErrNotFound", func(t *testing.T) {
+		saveUpdateSeams(t)
+		shllManagedCheck = func() bool { return true }
+		brewInstalledCheck = func() bool { return false }
+		shllLookPath = func() (string, error) { return "", proc.ErrNotFound }
+		brewRun = func(context.Context, string, ...string) ([]byte, error) {
+			t.Fatal("brewRun must not be called for a shll-managed install")
+			return nil, nil
+		}
+
+		var stdout, stderr bytes.Buffer
+		err := Run("v0.1.0", false, &stdout, &stderr)
+		if !errors.Is(err, proc.ErrNotFound) {
+			t.Fatalf("expected proc.ErrNotFound, got %v", err)
+		}
+		if !strings.Contains(stderr.String(), "shll not found on PATH") {
+			t.Fatalf("expected missing-shll hint on stderr, got: %q", stderr.String())
+		}
+	})
+}
+
+// TestRunSkipBrewUpdate verifies the --skip-brew-update semantics on the
+// standalone Homebrew fallback path (brew-installed, shll NOT on PATH).
+func TestRunSkipBrewUpdate(t *testing.T) {
+	var recorded []string
 	const brewInfoJSON = `{"formulae":[{"versions":{"stable":"0.0.2"}}]}`
 
-	// run installs the recording seams and forces the brew code path. Callers
-	// read the package-level `recorded` slice after invoking Run.
-	run := func(t *testing.T) {
+	setup := func(t *testing.T) {
 		t.Helper()
 		recorded = nil
+		saveUpdateSeams(t)
 
-		origRun, origForeground, origInstalled := brewRun, brewRunForeground, brewInstalledCheck
-		t.Cleanup(func() {
-			brewRun = origRun
-			brewRunForeground = origForeground
-			brewInstalledCheck = origInstalled
-		})
-
+		shllManagedCheck = func() bool { return false }
 		brewInstalledCheck = func() bool { return true }
+		shllLookPath = func() (string, error) { return "", proc.ErrNotFound }
 		brewRun = func(_ context.Context, name string, args ...string) ([]byte, error) {
 			recorded = append(recorded, strings.TrimSpace(name+" "+strings.Join(args, " ")))
-			// Only `brew info` reads the returned bytes; everything else
-			// ignores stdout, so returning the JSON unconditionally is safe.
 			return []byte(brewInfoJSON), nil
 		}
 		brewRunForeground = func(_ context.Context, _, name string, args ...string) (int, error) {
@@ -106,7 +295,7 @@ func TestRunSkipBrewUpdate(t *testing.T) {
 
 	// Skip path: brew update omitted, brew upgrade still runs.
 	t.Run("skip", func(t *testing.T) {
-		run(t)
+		setup(t)
 		var stdout, stderr bytes.Buffer
 		if err := Run("v0.0.1", true, &stdout, &stderr); err != nil {
 			t.Fatalf("Run(skip) returned err: %v", err)
@@ -121,7 +310,7 @@ func TestRunSkipBrewUpdate(t *testing.T) {
 
 	// Default path (regression guard): both brew update and brew upgrade run.
 	t.Run("default", func(t *testing.T) {
-		run(t)
+		setup(t)
 		var stdout, stderr bytes.Buffer
 		if err := Run("v0.0.1", false, &stdout, &stderr); err != nil {
 			t.Fatalf("Run(default) returned err: %v", err)
@@ -136,28 +325,17 @@ func TestRunSkipBrewUpdate(t *testing.T) {
 }
 
 // TestRunBrewTimeoutPolicy pins the shll update standard's brew-handling
-// clause at the package's seams: the foreground `brew upgrade` context
-// carries NO deadline (a wrapper deadline would end in SIGKILL mid-
-// transaction — the standard's motivating incident), while the captured
-// `brew update` carries a generous graceful bound and the read-only
-// `brew info` stays bounded. Deadlines survive cancel(), so inspecting the
-// captured contexts after Run returns is safe. The SIGTERM+grace mechanics
-// themselves are pinned at the proc level (internal/proc RunGraceful tests) —
-// here we pin only what is observable at the seam: deadline presence/absence.
+// clause on the Homebrew fallback path: no deadline on foreground `brew upgrade`,
+// generous graceful bound on `brew update`, and short bound on `brew info`.
 func TestRunBrewTimeoutPolicy(t *testing.T) {
 	const brewInfoJSON = `{"formulae":[{"versions":{"stable":"0.0.2"}}]}`
 
-	// Capture the context passed to each brew invocation, keyed by the
-	// normalized "name args..." string the sibling test also uses.
 	ctxByInvocation := map[string]context.Context{}
 
-	origRun, origForeground, origInstalled := brewRun, brewRunForeground, brewInstalledCheck
-	t.Cleanup(func() {
-		brewRun = origRun
-		brewRunForeground = origForeground
-		brewInstalledCheck = origInstalled
-	})
+	saveUpdateSeams(t)
+	shllManagedCheck = func() bool { return false }
 	brewInstalledCheck = func() bool { return true }
+	shllLookPath = func() (string, error) { return "", proc.ErrNotFound }
 	brewRun = func(ctx context.Context, name string, args ...string) ([]byte, error) {
 		ctxByInvocation[strings.TrimSpace(name+" "+strings.Join(args, " "))] = ctx
 		return []byte(brewInfoJSON), nil
@@ -204,7 +382,6 @@ func TestRunBrewTimeoutPolicy(t *testing.T) {
 	}
 }
 
-// keysOf lists a ctx-map's invocation keys for failure messages.
 func keysOf(m map[string]context.Context) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -213,11 +390,7 @@ func keysOf(m map[string]context.Context) []string {
 	return keys
 }
 
-func TestIsBrewInstalledReturnsBool(t *testing.T) {
-	// Smoke test: the function must not panic on whatever `os.Executable`
-	// returns in the test process. The actual return value depends on the
-	// environment — in CI it's false; on a developer machine running `go
-	// test` from a brew install of go it's still false (the *go* test binary
-	// lives under a temp dir, not /Cellar/). We just assert it doesn't crash.
+func TestInstallChecksReturnBool(t *testing.T) {
+	_ = isShllManaged()
 	_ = isBrewInstalled()
 }
