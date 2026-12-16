@@ -110,35 +110,44 @@ All production code in `src/cmd/hop/` and `src/internal/` MUST be audited so no 
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `hop serve --stdio` is registered as a hidden Cobra command (`Hidden: true`, `SilenceUsage: true`, `SilenceErrors: true`), rejects missing `--stdio` with exit code `2`, and is absent from `hop --help` and `hop help-dump` JSON
-- [ ] A-002 R2: `hop serve --stdio` redirects `os.Stdout` to `os.Stderr`, flushes startup banner `{"protocol":1,"tool":"hop","version":version}\n` before reading stdin, reads lines with a 64 KiB buffered reader bounded at 16 MiB, and exits `0` on EOF
-- [ ] A-003 R3: Requests execute sequentially against a fresh `newRootCmd()` with `os.Pipe()` stdio capture (concurrent 16 MiB-capped drain), `dir` chdir+restore, `env_unset` save+restore, `stdin_b64` forwarding, `timeout_ms` context binding, non-nil empty args guard, and recursive `serve` rejection (`exit_code: 2`)
-- [ ] A-004 R4: `--shim-plan` requests and Cobra command errors map through `runShimPlan` / `translateExit(err)`, preserving exit codes `0`, `1`, `2`, `3`, and `130` verbatim
+- [x] A-001 R1: `hop serve --stdio` is registered as a hidden Cobra command (`Hidden: true`, `SilenceUsage: true`, `SilenceErrors: true`), rejects missing `--stdio` with exit code `2`, and is absent from `hop --help` and `hop help-dump` JSON
+- [x] A-002 R2: `hop serve --stdio` redirects `os.Stdout` to `os.Stderr`, flushes startup banner `{"protocol":1,"tool":"hop","version":version}\n` before reading stdin, reads lines with a 64 KiB buffered reader bounded at 16 MiB, and exits `0` on EOF
+- [x] A-003 R3: Requests execute sequentially against a fresh `newRootCmd()` with `os.Pipe()` stdio capture (concurrent 16 MiB-capped drain), `dir` chdir+restore, `env_unset` save+restore, `stdin_b64` forwarding, `timeout_ms` context binding, non-nil empty args guard, and recursive `serve` rejection (`exit_code: 2`)
+- [x] A-004 R4: `--shim-plan` requests and Cobra command errors map through `runShimPlan` / `translateExit(err)`, preserving exit codes `0`, `1`, `2`, `3`, and `130` verbatim
 
 ### Behavioral Correctness
 
-- [ ] A-005 R5: A panic inside request execution is recovered, flushes an `exit_code: 1` NDJSON response with panic details on stderr, and exits the worker loop with code `1` (no direct `os.Exit` call)
-- [ ] A-006 R6: `src/cmd/hop/main.go` is the sole non-test `os.Exit` call across `src/cmd/hop/` and `src/internal/`, and `TestHopBinaryLinksNoNetworkCode` passes
+- [x] A-005 R5: A panic inside request execution is recovered, flushes an `exit_code: 1` NDJSON response with panic details on stderr, and exits the worker loop with code `1` (no direct `os.Exit` call)
+- [x] A-006 R6: `src/cmd/hop/main.go` is the sole non-test `os.Exit` call across `src/cmd/hop/` and `src/internal/`, and `TestHopBinaryLinksNoNetworkCode` passes
 
 ### Scenario Coverage
 
-- [ ] A-007 R7: `src/cmd/hop/serve_stdio_test.go` passes under `go test -race ./...` covering `--version`, `config where`, `ls --json` (temp `$HOME`), exit codes `0`/`1`/`2`/`3`/`130`, `dir`, `env_unset`, `stdin_b64`, recursive `serve`, >128 KiB payload, panic containment, EOF exit `0`, hidden-surface guards, and steady-state benchmark (<1 ms/op)
+- [x] A-007 R7: `src/cmd/hop/serve_stdio_test.go` passes under `go test -race ./...` covering `--version`, `config where`, `ls --json` (temp `$HOME`), exit codes `0`/`1`/`2`/`3`/`130`, `dir`, `env_unset`, `stdin_b64`, recursive `serve`, >128 KiB payload, panic containment, EOF exit `0`, hidden-surface guards, and steady-state benchmark (<1 ms/op)
 
 ### Edge Cases & Error Handling
 
-- [ ] A-008 R3: Failed `os.Chdir(req.Dir)` returns `exit_code: 1` with stderr error message and leaves worker cwd intact for subsequent requests
-- [ ] A-009 R5: Malformed JSON or oversized (>16 MiB) input lines are handled cleanly without panicking or exhausting memory
+- [x] A-008 R3: Failed `os.Chdir(req.Dir)` returns `exit_code: 1` with stderr error message and leaves worker cwd intact for subsequent requests
+- [x] A-009 R5: Malformed JSON or oversized (>16 MiB) input lines are handled cleanly without panicking or exhausting memory
 
 ### Code Quality
 
-- [ ] A-010 Pattern consistency: `serve_stdio.go` and `serve_stdio_test.go` follow `src/cmd/hop/` factory (`newServeCmd()`), error (`*errExitCode`), and test conventions
-- [ ] A-011 No unnecessary duplication: Reuses existing `newRootCmd()`, `translateExit()`, `extractShimPlan()`, `runShimPlan()`, and `errExitCode` directly
-- [ ] A-012 Focused functions and named constants: Functions stay focused (no unnecessary >50-line god functions per `fab/project/code-quality.md`) and protocol constants (`serveProtocolVersion`, `maxProtoLineBytes`, `maxCaptureBytes`, `protoReadBufSize`) are named
+- [x] A-010 Pattern consistency: `serve_stdio.go` and `serve_stdio_test.go` follow `src/cmd/hop/` factory (`newServeCmd()`), error (`*errExitCode`), and test conventions
+- [x] A-011 No unnecessary duplication: Reuses existing `newRootCmd()`, `translateExit()`, `extractShimPlan()`, `runShimPlan()`, and `errExitCode` directly
+- [x] A-012 Focused functions and named constants: Functions stay focused (no unnecessary >50-line god functions per `fab/project/code-quality.md`) and protocol constants (`serveProtocolVersion`, `maxProtoLineBytes`, `maxCaptureBytes`, `protoReadBufSize`) are named
 
 ## Notes
 
 - Check items as you review: `- [x]`
 - All acceptance items must pass before `/fab-continue` (hydrate)
+
+## Deletion Candidates
+
+- None — this change adds new functionality without making existing code redundant
+
+## Deferred Findings
+
+- should-fix — `src/cmd/hop/serve_stdio_test.go:404-422` — `BenchmarkServeStdioRoundTrip` duplicates binary build and `hop.yaml` setup from `buildBinary` / `writeHopYamlHome` (`src/cmd/hop/integration_test.go:16-46`); widening those helpers to `testing.TB` avoids the duplication.
+- should-fix — `src/cmd/hop/serve_stdio_test.go:199-208` — The `dir` switching check asserts `ExitCode == 0` on `add . --print` without verifying `subDir` in stderr or confirming the original cwd is restored on the following request.
 
 ## Assumptions
 
