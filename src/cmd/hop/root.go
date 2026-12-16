@@ -108,6 +108,7 @@ func newRootCmd() *cobra.Command {
 		newUpdateCmd(),
 		newSkillCmd(),
 		newHelpDumpCmd(),
+		newServeCmd(),
 	)
 
 	return cmd
