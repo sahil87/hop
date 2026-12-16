@@ -1,5 +1,5 @@
 ---
-description: "`src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring and `main` exiting through `runWithPing`, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, telemetry dependency, conventions"
+description: "`src/cmd/hop/` + `src/internal/<pkg>/`, cobra wiring and `main` exiting through `runWithPing`, pre-cobra `--shim-plan` classifier (`shim_plan.go`), batch-verb action tokens (`batch_verb.go`), `help_dump.go` cobra-tree producer, `serve_stdio.go` hidden NDJSON v1 worker, telemetry dependency, conventions"
 type: memory
 ---
 # Package Layout
@@ -32,6 +32,7 @@ src/
 │   ├── config_add.go             # canonical `hop add <dir>` (newAddCmd) + hidden alias `hop config add` (newConfigAddCmd), both backed by the shared runAdd(cmd, cmdName, arg, opts) — flags -r/-p/--depth/-g; single-dir (scan.ClassifyOne) or recursive (scan.Walk) discovery + buildScanPlan/buildForcedGroupPlan + MergeScan/RenderScan; addPrintHeader/emitAddSummary
 │   ├── config_rm.go              # canonical `hop rm [<name>]` (newRmCmd) + hidden alias `hop config rm` (newConfigRmCmd), both backed by the shared runRm(cmd, cmdName, stale, name) — fzf picker (pickOne seam) + path-column map-back, OR resolveByName for the positional path, then the shared removeRepo → yamled.RemoveURL
 │   ├── help_dump.go              # hidden `hop help-dump` producer — Doc/Node structs, cobra-tree walk, buildHelpDoc(cmd.Root())
+│   ├── serve_stdio.go            # hidden `hop serve --stdio` NDJSON v1 worker — banner, bounded 16 MiB line reader, os.Pipe stdio capture, per-request dir/env/timeout isolation, panic containment
 │   ├── skill.go                  # visible `hop skill` — newSkillCmd writes the embedded skill.md agent bundle verbatim to stdout (armh)
 │   ├── *_test.go                 # adjacent unit tests (incl. shim_plan_test.go — classifier CD/RUN_IN_PARENT/PASSTHROUGH/plural-guard tests; telemetry_test.go — runWithPing/pingArgs against a local collector via telemetrytest.Isolate, and the check that the binary links no net/http or crypto/tls)
 │   ├── integration_test.go       # builds the binary and exercises it end-to-end
@@ -80,7 +81,7 @@ src/
 
 ## Cobra wiring
 
-Each subcommand is exposed via a `func newXxxCmd() *cobra.Command` factory in its own file. `root.go::newRootCmd()` constructs the root and calls `AddCommand(newAddCmd(), newRmCmd(), newCloneCmd(), newLsCmd(), newShellInitCmd(), newConfigCmd(), newUpdateCmd(), newSkillCmd(), newHelpDumpCmd())`. That is **eight user-facing top-level subcommands** (`add`, `rm`, `clone`, `ls`, `shell-init`, `config`, `update`, `skill`) plus the hidden `help-dump`. **`pull`/`push`/`sync` are action tokens, not subcommands** (gyo0) — dispatched by `runRoot` → `runBatchVerb` (see [batch_verb.go](#batch_verbgo--batch-verb-action-tokens) below). The registry-edit verbs `add` / `rm` are the canonical top-level commands; `config add` / `config rm` survive as hidden aliases sharing the same `runAdd` / `runRm` bodies (wired under `config` in `config.go`, not here) — see [cli/subcommands § Migration: hidden config aliases](/cli/subcommands.md#migration-hidden-config-aliases). `main.go::main()`:
+Each subcommand is exposed via a `func newXxxCmd() *cobra.Command` factory in its own file. `root.go::newRootCmd()` constructs the root and calls `AddCommand(newAddCmd(), newRmCmd(), newCloneCmd(), newLsCmd(), newShellInitCmd(), newConfigCmd(), newUpdateCmd(), newSkillCmd(), newHelpDumpCmd(), newServeCmd())`. That is **eight user-facing top-level subcommands** (`add`, `rm`, `clone`, `ls`, `shell-init`, `config`, `update`, `skill`) plus the hidden `help-dump` and `serve` subcommands. **`pull`/`push`/`sync` are action tokens, not subcommands** (gyo0) — dispatched by `runRoot` → `runBatchVerb` (see [batch_verb.go](#batch_verbgo--batch-verb-action-tokens) below). The registry-edit verbs `add` / `rm` are the canonical top-level commands; `config add` / `config rm` survive as hidden aliases sharing the same `runAdd` / `runRm` bodies (wired under `config` in `config.go`, not here) — see [cli/subcommands § Migration: hidden config aliases](/cli/subcommands.md#migration-hidden-config-aliases). `main.go::main()`:
 
 1. Builds `rootCmd := newRootCmd()`.
 2. Sets `rootCmd.Version = version` (the package-level `var version = "dev"`, overridden via `-ldflags "-X main.version=…"` at build time — see [build/local](/build/local.md)).
@@ -102,6 +103,12 @@ Houses the hidden `hop help-dump` subcommand and its pure-Go producer (jr5f); `n
 The producer **walks the live cobra tree** rather than regex-parsing `-h` output: `buildHelpDoc(cmd.Root())` (called from `RunE` so it gets the wired root with `Version` set and all subcommands attached), then `buildNode` recurses via `cmd.Commands()`. `shouldSkipChild` prunes `completion`, `help`, any `Hidden` command (including `help-dump` itself), and `IsAdditionalHelpTopicCommand()` topics. It is **pure Go** — `encoding/json` + cobra only, **no subprocess** (no `internal/proc`, no `os/exec`) and no `time.Now()` — so it builds on all four targets and stays deterministic/testable. The emitted JSON contract, field semantics, and the shll.ai pull flow that consumes it are documented in [cli/subcommands § help-dump contract](/cli/subcommands.md#hop-help-dump--json-help-tree-contract) and [build/release-pipeline § help reference](/build/release-pipeline.md#help-reference-shllai).
 
 Note the `--shim-plan` classifier (`shim_plan.go`, handled pre-cobra in `main.go`) and the tool-form / batch-verb action tokens live **outside** the cobra tree, so the walk never sees them as nodes — they are described only via the root node's `text` (which carries `rootLong`). This is intentional, consistent with why `--shim-plan` uses pre-Execute argv inspection rather than a cobra flag/subcommand (see above). The dump's top-level node list is the eight user-facing subcommands.
+
+## `serve_stdio.go` — NDJSON v1 stdio worker
+
+Houses the hidden `hop serve --stdio` persistent worker (`newServeCmd`, `runServeStdio`, `serveStdioLoop`, `readBoundedLine`, `executeServeRequest`, `startStdioCapture`, `dispatchServeCommand`) and its adjacent `serve_stdio_test.go` (no5l). Pure Go stdlib + `cobra` — links no network packages (`TestHopBinaryLinksNoNetworkCode` remains green) and contains zero `os.Exit` calls (`main.go` remains the sole production `os.Exit` site; panic recovery returns `&errExitCode{code: 1}` after flushing the error response).
+
+`serveStdioLoop` accepts an injectable `serveExecFunc` seam (`executeServeRequest` in production) so unit tests verify malformed/oversized lines and panic containment deterministically in-process, while `serve_stdio_test.go` also compiles and exercises the full `hop` binary over pipes (including a round-trip latency benchmark). See [cli/subcommands § `hop serve --stdio`](/cli/subcommands.md#hop-serve---stdio--ndjson-v1-worker) for the wire protocol and per-request semantics.
 
 ## `shim_plan.go` — the `--shim-plan` classifier
 
@@ -190,6 +197,16 @@ Houses the package-level `isTTY` seam (swappable in tests via `withIsTTY` / a `T
 **Rejected**: Probing `os.Stdin.Fd()` — mis-reports `hop </dev/null` (or any stdin redirect) at a real terminal as "no TTY" even though fzf could still run via `/dev/tty`. (Caught in PR review — 1x1u.)
 
 *Introduced by*: 1x1u
+
+### Standalone stdlib NDJSON v1 worker in `serve_stdio.go`
+
+**Decision**: Implement the frozen NDJSON v1 worker protocol directly in `src/cmd/hop/serve_stdio.go` using only Go standard library packages and `cobra`, with a testable internal loop helper (`serveStdioLoop`) and `&errExitCode{code: 1}` panic exit instead of `os.Exit`.
+
+**Why**: Eliminates cross-repo Go module release-gate coupling across sibling shll tools, preserves `TestHopBinaryLinksNoNetworkCode` (zero `net/http` or `crypto/tls`), maintains `main.go` as the single production `os.Exit` call site, and makes panic recovery and `errFzfCancelled` (`130`) deterministically unit-testable in-process alongside compiled-binary subprocess tests.
+
+**Rejected**: Extracting a shared Go module in `shll` (adds `GOPROXY` release coupling across repos) or calling `os.Exit(1)` inside `serve_stdio.go` on panic (breaks single-`os.Exit` invariant and prevents in-process panic tests).
+
+*Introduced by*: 261216-no5l-hop-serve-stdio-worker
 
 ### ClassifyOne is the exported scan seam
 
