@@ -112,39 +112,47 @@
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `src/internal/proc/proc.go` exposes `LookPath(file string) (string, error)` mapping `exec.ErrNotFound` to `proc.ErrNotFound`, with passing unit tests in `src/internal/proc/proc_test.go`
-- [ ] A-002 R2: `src/internal/update/update.go` delegates `hop update` to `shll update hop` via `proc.RunForeground` when `shll` is on `PATH` and the binary is `shll`-managed or `/Cellar/` Homebrew-installed, keeps the `/Cellar/` Homebrew fallback when `shll` is absent, errors with hint + `proc.ErrNotFound` when `shll`-managed and `shll` is absent, and exits `0` with manual-update guidance for dev builds
-- [ ] A-003 R3: `src/cmd/hop/update.go` uses `Short: "self-update the hop binary"`, retains `--skip-brew-update` in `--help`, translates `*update.ExitError` to `&errExitCode{code}` without duplicate stderr, and `src/cmd/hop/skill.md` + `README.md` reflect the new update behavior
-- [ ] A-004 R4: `.github/workflows/release.yml` runs `(cd ../dist && LC_ALL=C sha256sum hop-*.tar.gz > checksums.txt)` after building all four tarballs and attaches `dist/checksums.txt` alongside `dist/*.tar.gz` in `softprops/action-gh-release`
+- [x] A-001 R1: `src/internal/proc/proc.go` exposes `LookPath(file string) (string, error)` mapping `exec.ErrNotFound` to `proc.ErrNotFound`, with passing unit tests in `src/internal/proc/proc_test.go`
+- [x] A-002 R2: `src/internal/update/update.go` delegates `hop update` to `shll update hop` via `proc.RunForeground` when `shll` is on `PATH` and the binary is `shll`-managed or `/Cellar/` Homebrew-installed, keeps the `/Cellar/` Homebrew fallback when `shll` is absent, errors with hint + `proc.ErrNotFound` when `shll`-managed and `shll` is absent, and exits `0` with manual-update guidance for dev builds
+- [x] A-003 R3: `src/cmd/hop/update.go` uses `Short: "self-update the hop binary"`, retains `--skip-brew-update` in `--help`, translates `*update.ExitError` to `&errExitCode{code}` without duplicate stderr, and `src/cmd/hop/skill.md` + `README.md` reflect the new update behavior
+- [x] A-004 R4: `.github/workflows/release.yml` runs `(cd ../dist && LC_ALL=C sha256sum hop-*.tar.gz > checksums.txt)` after building all four tarballs and attaches `dist/checksums.txt` alongside `dist/*.tar.gz` in `softprops/action-gh-release`
 
 ### Behavioral Correctness
 
-- [ ] A-005 R2: Passing `--skip-brew-update` on the `shll` delegation path is a silent no-op (still runs `shll update hop`, never invokes `brew`), while on the `/Cellar/` Homebrew fallback path it still skips `brew update --quiet` and preserves the unbounded `brew upgrade` + graceful `brew update`/`brew info` timeout policy
-- [ ] A-006 R3: `hop update --help` continues to advertise the exact literal `--skip-brew-update` flag and `hop --help` shows the updated `Short` description
+- [x] A-005 R2: Passing `--skip-brew-update` on the `shll` delegation path is a silent no-op (still runs `shll update hop`, never invokes `brew`), while on the `/Cellar/` Homebrew fallback path it still skips `brew update --quiet` and preserves the unbounded `brew upgrade` + graceful `brew update`/`brew info` timeout policy
+- [x] A-006 R3: `hop update --help` continues to advertise the exact literal `--skip-brew-update` flag and `hop --help` shows the updated `Short` description
 
 ### Scenario Coverage
 
-- [ ] A-007 R2: Unit tests in `src/internal/update/update_test.go` cover `isShllPath` (standard `shll/libexec`, `shll/bin`, custom `SHLL_HOME`, `/Cellar/`, dev path), `shll`-managed delegation (exit 0 and non-zero `*ExitError`), Homebrew-to-`shll` migration, Homebrew fallback when `shll` absent, missing `shll` on `shll`-managed install, and dev-build no-op
-- [ ] A-008 R3: Full test suite (`go test ./...` under `src/`) passes with zero failures, including `cmd/hop/update_test.go` and `cmd/hop/help_dump_test.go`
+- [x] A-007 R2: Unit tests in `src/internal/update/update_test.go` cover `isShllPath` (standard `shll/libexec`, `shll/bin`, custom `SHLL_HOME`, `/Cellar/`, dev path), `shll`-managed delegation (exit 0 and non-zero `*ExitError`), Homebrew-to-`shll` migration, Homebrew fallback when `shll` absent, missing `shll` on `shll`-managed install, and dev-build no-op
+- [x] A-008 R3: Full test suite (`go test ./...` under `src/`) passes with zero failures, including `cmd/hop/update_test.go` and `cmd/hop/help_dump_test.go`
 
 ### Edge Cases & Error Handling
 
-- [ ] A-009 R2: Non-zero exit code from `shll update hop` propagates intact through `*update.ExitError` and `translateExit`, and missing `shll` on a `shll`-managed install prints one stderr hint line and exits `1` without double-printing
+- [x] A-009 R2: Non-zero exit code from `shll update hop` propagates intact through `*update.ExitError` and `translateExit`, and missing `shll` on a `shll`-managed install prints one stderr hint line and exits `1` without double-printing
 
 ### Code Quality
 
-- [ ] A-010 Pattern consistency: New code follows existing package-level test seams (`internal/update`), error handling (`internal/proc.ErrNotFound`, `cmd/hop.errExitCode`), and naming conventions
-- [ ] A-011 No unnecessary duplication: Existing `proc.RunForeground`, `proc.RunGraceful`, and Homebrew fallback logic are reused cleanly with focused functions (no god functions > 50 lines without clear reason, no magic strings without named constants)
+- [x] A-010 Pattern consistency: New code follows existing package-level test seams (`internal/update`), error handling (`internal/proc.ErrNotFound`, `cmd/hop.errExitCode`), and naming conventions
+- [x] A-011 No unnecessary duplication: Existing `proc.RunForeground`, `proc.RunGraceful`, and Homebrew fallback logic are reused cleanly with focused functions (no god functions > 50 lines without clear reason, no magic strings without named constants)
 
 ### Security
 
-- [ ] A-012 R1: No production file outside `src/internal/proc/` imports `os/exec`; all subprocess invocations use explicit argument slices via `exec.CommandContext`
+- [x] A-012 R1: No production file outside `src/internal/proc/` imports `os/exec`; all subprocess invocations use explicit argument slices via `exec.CommandContext`
 
 ## Notes
 
 - Check items as you review: `- [x]`
 - All acceptance items must pass before `/fab-continue` (hydrate)
 - If an item is not applicable, mark checked and prefix with **N/A**: `- [x] A-NNN **N/A**: {reason}`
+
+## Deletion Candidates
+
+- None — this change retains the Homebrew fallback path, `--skip-brew-update` compatibility flag, and Homebrew tap release step per plan requirements without making existing code redundant.
+
+## Deferred Findings
+
+- scope — `docs/specs/cli-surface.md:29,371-400,448` — spec still describes `hop update` as Homebrew-only (`was not installed via Homebrew`); refresh via `/docs-hydrate-specs` after hydrate.
 
 ## Assumptions
 
