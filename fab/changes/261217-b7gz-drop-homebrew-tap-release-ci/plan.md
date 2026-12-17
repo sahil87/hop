@@ -77,24 +77,24 @@
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `.github/workflows/release.yml` ends at `Create GitHub Release` (uploading `dist/*.tar.gz` and `dist/checksums.txt`), with triggers, permissions, concurrency, SHA-pinned actions, `Create tag (manual dispatch)`, `Cross-compile`, and `Determine release notes base tag` preserved intact
-- [ ] A-002 R2: `.github/formula-template.rb` is deleted from the repository
-- [ ] A-003 R3: `scripts/release.sh`, `justfile`, and `fab/project/constitution.md` (Principle V + Governance `1.5.0` / `2026-12-17`) no longer claim that release CI updates `homebrew-tap`
+- [x] A-001 R1: `.github/workflows/release.yml` ends at `Create GitHub Release` (uploading `dist/*.tar.gz` and `dist/checksums.txt`), with triggers, permissions, concurrency, SHA-pinned actions, `Create tag (manual dispatch)`, `Cross-compile`, and `Determine release notes base tag` preserved intact
+- [x] A-002 R2: `.github/formula-template.rb` is deleted from the repository
+- [x] A-003 R3: `scripts/release.sh`, `justfile`, and `fab/project/constitution.md` (Principle V + Governance `1.5.0` / `2026-12-17`) no longer claim that release CI updates `homebrew-tap`
 
 ### Removal Verification
 
-- [ ] A-004 R1: `.github/workflows/release.yml` has no `Update Homebrew tap` step, no `HOMEBREW_TAP_TOKEN` reference, no `.github/formula-template.rb` reference, and no unused `version=${tag#v}` output in `Extract version from tag`
-- [ ] A-005 R2: Zero references to `formula-template.rb` or `HOMEBREW_TAP_TOKEN` remain across `.github/`, `scripts/`, `justfile`, and `src/`
+- [x] A-004 R1: `.github/workflows/release.yml` has no `Update Homebrew tap` step, no `HOMEBREW_TAP_TOKEN` reference, no `.github/formula-template.rb` reference, and no unused `version=${tag#v}` output in `Extract version from tag`
+- [x] A-005 R2: Zero references to `formula-template.rb` or `HOMEBREW_TAP_TOKEN` remain across `.github/`, `scripts/`, `justfile`, and `src/`
 
 ### Scenario Coverage
 
-- [ ] A-006 R4: `.github/workflows/release.yml` parses cleanly as valid YAML
-- [ ] A-007 R4: `just test` (`cd src && go test ./...`) passes and `just build` succeeds with zero errors
+- [x] A-006 R4: `.github/workflows/release.yml` parses cleanly as valid YAML
+- [x] A-007 R4: `just test` (`cd src && go test ./...`) passes and `just build` succeeds with zero errors
 
 ### Code Quality
 
-- [ ] A-008 Pattern consistency: Modified workflow, script, justfile, and constitution edits match existing formatting, comments, and conventions without unrelated changes
-- [ ] A-009 Readability and maintainability: `scripts/release.sh` and `justfile` remain concise and thin per Constitution Principle V (no dead lines or stale comments)
+- [x] A-008 Pattern consistency: Modified workflow, script, justfile, and constitution edits match existing formatting, comments, and conventions without unrelated changes
+- [x] A-009 Readability and maintainability: `scripts/release.sh` and `justfile` remain concise and thin per Constitution Principle V (no dead lines or stale comments)
 
 ## Notes
 
