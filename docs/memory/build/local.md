@@ -4,7 +4,7 @@ type: memory
 ---
 # Local Build
 
-How `hop` is built and installed locally. The cross-platform release pipeline (GitHub Actions, homebrew-tap) lives in [release-pipeline](/build/release-pipeline.md).
+How `hop` is built and installed locally. The cross-platform release pipeline (GitHub Actions, GitHub Releases) lives in [release-pipeline](/build/release-pipeline.md).
 
 ## Justfile
 
@@ -116,4 +116,4 @@ Both succeed because `internal/platform/` uses build tags (`//go:build darwin`, 
 
 ## Cross-references
 
-The cross-platform release pipeline (tag-driven workflow, formula template, `release.sh`, homebrew-tap update) is documented in [release-pipeline](/build/release-pipeline.md). Pre-implementation design intent lives in `docs/specs/build-and-release.md`.
+The cross-platform release pipeline (tag-driven workflow, `scripts/release.sh`, GitHub Release publication) is documented in [release-pipeline](/build/release-pipeline.md). Pre-implementation design intent lives in `docs/specs/build-and-release.md`.
