@@ -19,7 +19,7 @@ hop SHOULD derive values from conventions rather than requiring explicit configu
 External tools (`git`, `fzf`, `yq` equivalents in Go, `code`, `open`, `xdg-open`) MUST be wrapped via internal packages, not reimplemented. For YAML, use a Go YAML library — do not parse by hand. For fzf, shell out — do not embed a fuzzy matcher. When a battle-tested tool does what you need, call it.
 
 ### V. Thin Justfile, Fab-Kit Build Pattern
-The build system MUST mirror fab-kit's structure: `justfile` recipes are one-liners that delegate to `scripts/`. Logic, loops, and conditionals belong in shell scripts — the justfile is an index, not an implementation. Releases SHALL be cut by tagging `v*`, with a GitHub Actions workflow that builds cross-platform binaries, publishes a GitHub Release, and updates `homebrew-tap`. Local development uses `just build` and `just install` to populate a local cache.
+The build system MUST mirror fab-kit's structure: `justfile` recipes are one-liners that delegate to `scripts/`. Logic, loops, and conditionals belong in shell scripts — the justfile is an index, not an implementation. Releases SHALL be cut by tagging `v*`, with a GitHub Actions workflow that builds cross-platform binaries and publishes a GitHub Release. Local development uses `just build` and `just install` to populate a local cache.
 
 ### VI. Minimal Surface Area
 hop is a locator. New top-level subcommands require explicit justification in the change's intake — "could this be a flag on an existing subcommand, or a separate tool?" must be answered "no" before adding one.
@@ -38,4 +38,4 @@ This tool is part of the shll toolkit and MUST conform to the toolkit's publishe
 
 ## Governance
 
-**Version**: 1.4.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-07
+**Version**: 1.5.0 | **Ratified**: 2026-05-03 | **Last Amended**: 2026-12-17
