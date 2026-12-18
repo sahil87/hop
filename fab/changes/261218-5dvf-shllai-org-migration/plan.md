@@ -74,34 +74,34 @@
 
 ### Functional Completeness
 
-- [ ] A-001 R1: `src/cmd/hop/resolve.go` defines `wtMissingHint` as `"hop: wt is not installed. Install it: shll install wt (or https://shll.ai/install)"` and `fzfMissingHint` is unchanged
-- [ ] A-002 R2: `src/internal/update/update.go` dev-build hint prints `"Update manually, or install via shll (https://shll.ai/install)."` with no `brew install` reference, while `brewFormula = "sahil87/tap/hop"` is preserved
-- [ ] A-003 R3: `src/internal/config/starter.yaml` seeds `git@github.com:shllai/hop.git` and contains no `sahil87` references
-- [ ] A-004 R4: `README.md`, `docs/site/install.md`, `docs/site/workflows.md`, `docs/site/skill.md`, `src/cmd/hop/skill.md`, and `fab/project/constitution.md` line 37 use `shllai/*` (`shllai/shll-cli` for `shll`) and drop obsolete "via Homebrew" install prose
-- [ ] A-005 R5: `src/go.mod`, `src/go.sum`, Go import paths, and constitution telemetry Go module references remain untouched
+- [x] A-001 R1: `src/cmd/hop/resolve.go` defines `wtMissingHint` as `"hop: wt is not installed. Install it: shll install wt (or https://shll.ai/install)"` and `fzfMissingHint` is unchanged
+- [x] A-002 R2: `src/internal/update/update.go` dev-build hint prints `"Update manually, or install via shll (https://shll.ai/install)."` with no `brew install` reference, while `brewFormula = "sahil87/tap/hop"` is preserved
+- [x] A-003 R3: `src/internal/config/starter.yaml` seeds `git@github.com:shllai/hop.git` and contains no `sahil87` references
+- [x] A-004 R4: `README.md`, `docs/site/install.md`, `docs/site/workflows.md`, `docs/site/skill.md`, `src/cmd/hop/skill.md`, and `fab/project/constitution.md` line 37 use `shllai/*` (`shllai/shll-cli` for `shll`) and drop obsolete "via Homebrew" install prose
+- [x] A-005 R5: `src/go.mod`, `src/go.sum`, Go import paths, and constitution telemetry Go module references remain untouched
 
 ### Behavioral Correctness
 
-- [ ] A-006 R1: `src/cmd/hop/resolve_test.go`, `src/cmd/hop/ls_test.go`, and `src/cmd/hop/open_test.go` pass and verify `wtMissingHint` contains `shll install wt` and `https://shll.ai/install` and excludes `brew install` / `sahil87/tap`
-- [ ] A-007 R2: `TestRunDevBuildDegradesCleanly` verifies stdout includes `https://shll.ai/install` and excludes `brew install` / `sahil87/tap`, while `TestRunBrewTimeoutPolicy` still verifies legacy `sahil87/tap/hop` fallback invocations
+- [x] A-006 R1: `src/cmd/hop/resolve_test.go`, `src/cmd/hop/ls_test.go`, and `src/cmd/hop/open_test.go` pass and verify `wtMissingHint` contains `shll install wt` and `https://shll.ai/install` and excludes `brew install` / `sahil87/tap`
+- [x] A-007 R2: `TestRunDevBuildDegradesCleanly` verifies stdout includes `https://shll.ai/install` and excludes `brew install` / `sahil87/tap`, while `TestRunBrewTimeoutPolicy` still verifies legacy `sahil87/tap/hop` fallback invocations
 
 ### Removal Verification
 
-- [ ] A-008 R1: Zero occurrences of `brew install sahil87/tap/wt` remain in `src/`
-- [ ] A-009 R2: Zero occurrences of `brew install sahil87/tap/hop` remain in `src/`
-- [ ] A-010 R4: Zero occurrences of `via Homebrew` install prose remain in `README.md` or `docs/site/install.md`
+- [x] A-008 R1: Zero occurrences of `brew install sahil87/tap/wt` remain in `src/`
+- [x] A-009 R2: Zero occurrences of `brew install sahil87/tap/hop` remain in `src/`
+- [x] A-010 R4: Zero occurrences of `via Homebrew` install prose remain in `README.md` or `docs/site/install.md`
 
 ### Scenario Coverage
 
-- [ ] A-011 R3: `TestStarterParses` in `src/internal/config/config_test.go` passes and confirms `StarterContent()` contains `git@github.com:shllai/hop.git` and excludes `sahil87`
-- [ ] A-012 R4: `TestSkillEmbedMatchesCanonical` passes, confirming `src/cmd/hop/skill.md` matches `docs/site/skill.md` byte-for-byte
-- [ ] A-013 R5: `just test` (`cd src && go test ./...`) exits 0 across all packages
+- [x] A-011 R3: `TestStarterParses` in `src/internal/config/config_test.go` passes and confirms `StarterContent()` contains `git@github.com:shllai/hop.git` and excludes `sahil87`
+- [x] A-012 R4: `TestSkillEmbedMatchesCanonical` passes, confirming `src/cmd/hop/skill.md` matches `docs/site/skill.md` byte-for-byte
+- [x] A-013 R5: `just test` (`cd src && go test ./...`) exits 0 across all packages
 
 ### Code Quality
 
-- [ ] A-014 Pattern consistency: Edits follow existing naming, constant, and test-assertion patterns of surrounding code (`fab/project/code-quality.md` § Principles)
-- [ ] A-015 No unnecessary duplication: Shared constants (`wtMissingHint`) and sync script (`./scripts/sync-skill.sh`) are reused rather than duplicated (`fab/project/code-quality.md` § Anti-Patterns)
-- [ ] A-016 Test strategy: Tests are updated alongside implementation edits (`fab/project/code-quality.md` § Test Strategy: `test-alongside`)
+- [x] A-014 Pattern consistency: Edits follow existing naming, constant, and test-assertion patterns of surrounding code (`fab/project/code-quality.md` § Principles)
+- [x] A-015 No unnecessary duplication: Shared constants (`wtMissingHint`) and sync script (`./scripts/sync-skill.sh`) are reused rather than duplicated (`fab/project/code-quality.md` § Anti-Patterns)
+- [x] A-016 Test strategy: Tests are updated alongside implementation edits (`fab/project/code-quality.md` § Test Strategy: `test-alongside`)
 
 ## Notes
 
