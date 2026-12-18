@@ -2,19 +2,19 @@
 
 > Part of [HexoKit](https://hexokit.com) — see all projects there.
 
-[![Latest release](https://img.shields.io/github/v/release/sahil87/hop)](https://github.com/sahil87/hop/releases) [![Downloads](https://img.shields.io/github/downloads/sahil87/hop/total)](https://github.com/sahil87/hop/releases) [![Stars](https://img.shields.io/github/stars/sahil87/hop?style=social)](https://github.com/sahil87/hop/stargazers)
+[![Latest release](https://img.shields.io/github/v/release/shllai/hop)](https://github.com/shllai/hop/releases) [![Downloads](https://img.shields.io/github/downloads/shllai/hop/total)](https://github.com/shllai/hop/releases) [![Stars](https://img.shields.io/github/stars/shllai/hop?style=social)](https://github.com/shllai/hop/stargazers)
 
 A small Go CLI that turns one config file (`hop.yaml`) into a personal directory of all your git repos — navigate, clone, run commands, and batch-update them from any directory.
 
 ## Install
 
 ```sh
-curl -fsSL https://shll.ai/install | sh -s -- hop   # install hop (+ shll) via Homebrew
+curl -fsSL https://shll.ai/install | sh -s -- hop   # install hop (+ shll)
 shll shell-setup                                    # wire the shell shim into your rc file
 hop add -r ~/code                                   # walk your code dir, build hop.yaml from git remotes
 ```
 
-The first line installs hop (plus the shll meta-CLI) via Homebrew, handling tap trust automatically; the next two wire the shell shim into your rc file and build `hop.yaml` from your existing clones — that's the whole setup. Now open a new terminal — or `exec zsh` (bash: `exec bash`): `shll shell-setup` edits your rc file, so the shim (the `hop` function, `h` alias, and tab completion) only exists in shells started after it. Then confirm it all works:
+The first line installs hop (plus the shll meta-CLI) directly from GitHub Releases; the next two wire the shell shim into your rc file and build `hop.yaml` from your existing clones — that's the whole setup. Now open a new terminal — or `exec zsh` (bash: `exec bash`): `shll shell-setup` edits your rc file, so the shim (the `hop` function, `h` alias, and tab completion) only exists in shells started after it. Then confirm it all works:
 
 ```sh
 hop ls    # every repo from hop.yaml — the bootstrap worked
@@ -30,11 +30,11 @@ curl -fsSL https://shll.ai/install | sh
 ## Why hop?
 
 - **One config, every machine** — `hop.yaml` lives at `~/.config/hop/hop.yaml` and lists every repo you care about (with groups). Keep it in your dotfiles and symlink that path to it, and your repo directory follows you between laptops.
-- **Substring navigation** — `h web<TAB>` or `hop web` matches `webapp` and `cd`s your shell straight there. No more `cd ~/code/sahil87/webapp`.
+- **Substring navigation** — `h web<TAB>` or `hop web` matches `webapp` and `cd`s your shell straight there. No more `cd ~/code/shllai/webapp`.
 - **Run anything inside a repo, from anywhere** — `hop dotfiles cursor .` opens your dotfiles in Cursor without changing your cwd. Works for any tool, PATH binary, or shell alias: `hop webapp git status`, `hop infra-tf terraform plan`, `hop loom npm test`.
 - **Batch git ops over groups** — `hop --all pull` pulls every cloned repo. `hop work sync` rebases-and-pushes every repo in the `work` group. Group-level fan-out built in.
 - **Bootstrap from disk, not yaml-by-hand** — `hop add -r ~/code` walks your existing clones, reads `git remote`, and populates `hop.yaml` for you. Comment-preserving merges, idempotent re-runs.
-- **Plays nicely with [`wt`](https://github.com/sahil87/wt)** — `hop <name> open` delegates to wt's app menu, so you get the same "open in editor / terminal / file manager / cd here" experience for every repo in the registry. The `hop <name>/<wt-name>` suffix lands you straight inside a worktree (`h webapp/feat-x` cds you there, `hop webapp/feat-x git status` runs git in it), and `hop ls --trees` shows worktree state across every repo at a glance.
+- **Plays nicely with [`wt`](https://github.com/shllai/wt)** — `hop <name> open` delegates to wt's app menu, so you get the same "open in editor / terminal / file manager / cd here" experience for every repo in the registry. The `hop <name>/<wt-name>` suffix lands you straight inside a worktree (`h webapp/feat-x` cds you there, `hop webapp/feat-x git status` runs git in it), and `hop ls --trees` shows worktree state across every repo at a glance.
 
 ## The mental model
 
@@ -87,7 +87,7 @@ To upgrade later, run `hop update` — delegates to `shll update hop` (falling b
 ### From source
 
 ```sh
-git clone https://github.com/sahil87/hop.git
+git clone https://github.com/shllai/hop.git
 cd hop
 just install
 ```
@@ -113,22 +113,22 @@ Three things hop does. Each is a complete mental model on its own.
 ```text
 $ hop ls
 prompt-pantry  /Users/sahil/code/sahil-weaver/prompt-pantry
-webapp         /Users/sahil/code/sahil87/webapp
-fab-kit        /Users/sahil/code/sahil87/fab-kit
-wt             /Users/sahil/code/sahil87/wt
-idea           /Users/sahil/code/sahil87/idea
+webapp         /Users/sahil/code/shllai/webapp
+fab-kit        /Users/sahil/code/shllai/fab-kit
+wt             /Users/sahil/code/shllai/wt
+idea           /Users/sahil/code/shllai/idea
 …
 
 $ hop webapp where
-/Users/sahil/code/sahil87/webapp
+/Users/sahil/code/shllai/webapp
 
 $ h web                       # substring match → cd into webapp
 $ pwd
-/Users/sahil/code/sahil87/webapp
+/Users/sahil/code/shllai/webapp
 
 $ h webapp/feat-x             # cd into the feat-x worktree of webapp (via wt list --json)
 $ pwd
-/Users/sahil/code/sahil87/webapp.worktrees/feat-x
+/Users/sahil/code/shllai/webapp.worktrees/feat-x
 
 $ hop ls --trees              # one-shot worktree status across every cloned repo
 webapp    3 trees  (main, feat-x*, hotfix↑2)
@@ -218,8 +218,8 @@ config:
 
 repos:
   default:
-    - git@github.com:sahil87/hop.git
-    - git@github.com:sahil87/wt.git
+    - git@github.com:shllai/hop.git
+    - git@github.com:shllai/wt.git
 
   vendor:
     dir: ~/vendor
@@ -244,7 +244,7 @@ A flat list (`default` above) uses convention: each URL lands at `<code_root>/<o
 
 Nothing is recorded or sent until 24 hours after the toolkit's one-time notice. A HexoKit tool prints it the first time one is used on a terminal, once per machine, and HexoKit shows the same notice in its UI. Nothing is recorded in CI, or by a build that isn't stamped with a release version: a `just build` from source carries a release stamp only when it is made exactly on a release tag.
 
-Turn it off with `shll telemetry disable`, or set `DO_NOT_TRACK=1`. The public numbers are at [telemetry.hexokit.com](https://telemetry.hexokit.com), and the exact payload is in the [telemetry contract](https://github.com/sahil87/shll/blob/main/src/telemetry/contract-v1.md).
+Turn it off with `shll telemetry disable`, or set `DO_NOT_TRACK=1`. The public numbers are at [telemetry.hexokit.com](https://telemetry.hexokit.com), and the exact payload is in the [telemetry contract](https://github.com/shllai/shll-cli/blob/main/src/telemetry/contract-v1.md).
 
 ## Reference
 
@@ -252,5 +252,5 @@ Turn it off with `shll telemetry disable`, or set `DO_NOT_TRACK=1`. The public n
 - [Install guide](docs/site/install.md) — install, shell integration, and first-run bootstrap in depth
 - [Workflows deep-dive](docs/site/workflows.md) — the grammar, daily workflows, the shim model, and gotchas
 - [Agent skill bundle](docs/site/skill.md) — one-page usage briefing for agents driving hop (also `hop skill`, rendered at [shll.ai/hop/skill](https://shll.ai/hop/skill))
-- [`docs/specs/cli-surface.md`](https://github.com/sahil87/hop/blob/main/docs/specs/cli-surface.md) — canonical CLI contract (every subcommand, exit codes, stdout/stderr conventions, every behavioral scenario)
-- [`docs/specs/config-resolution.md`](https://github.com/sahil87/hop/blob/main/docs/specs/config-resolution.md) — config search order and `hop.yaml` schema
+- [`docs/specs/cli-surface.md`](https://github.com/shllai/hop/blob/main/docs/specs/cli-surface.md) — canonical CLI contract (every subcommand, exit codes, stdout/stderr conventions, every behavioral scenario)
+- [`docs/specs/config-resolution.md`](https://github.com/shllai/hop/blob/main/docs/specs/config-resolution.md) — config search order and `hop.yaml` schema

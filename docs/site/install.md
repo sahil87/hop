@@ -7,7 +7,7 @@ For the day-to-day grammar once you're set up, see the [workflows deep-dive](wor
 ## TL;DR
 
 ```sh
-curl -fsSL https://shll.ai/install | sh -s -- hop   # install hop (+ shll) via Homebrew
+curl -fsSL https://shll.ai/install | sh -s -- hop   # install hop (+ shll)
 shll shell-setup                                    # wire the shell shim into your rc file
 hop add -r ~/code                                   # walk your code dir, build hop.yaml from git remotes
 ```
@@ -24,14 +24,14 @@ That's the whole happy path. The rest of this page unpacks each step — and cov
 curl -fsSL https://shll.ai/install | sh -s -- hop
 ```
 
-Installs hop (plus the shll meta-CLI) via Homebrew under the hood, handling tap trust automatically. To install the entire shll toolkit instead, run `curl -fsSL https://shll.ai/install | sh` — see [shll.ai](https://shll.ai) for the complete install story.
+Installs hop (plus the shll meta-CLI) directly from GitHub Releases. To install the entire shll toolkit instead, run `curl -fsSL https://shll.ai/install | sh` — see [shll.ai](https://shll.ai) for the complete install story.
 
-[`wt`](https://github.com/sahil87/wt) is a sibling tool and is **not** installed automatically. hop shells out to `wt list --json` to resolve the `<name>/<wt>` worktree suffix, so having `wt` on `PATH` is what makes worktree navigation (`h webapp/feat-x`) and `hop ls --trees` work — install it with `shll install wt` (or the full-toolkit bootstrap above). Bare `hop webapp` queries never touch `wt`.
+[`wt`](https://github.com/shllai/wt) is a sibling tool and is **not** installed automatically. hop shells out to `wt list --json` to resolve the `<name>/<wt>` worktree suffix, so having `wt` on `PATH` is what makes worktree navigation (`h webapp/feat-x`) and `hop ls --trees` work — install it with `shll install wt` (or the full-toolkit bootstrap above). Bare `hop webapp` queries never touch `wt`.
 
 ### From source
 
 ```sh
-git clone https://github.com/sahil87/hop.git
+git clone https://github.com/shllai/hop.git
 cd hop
 just install
 ```
@@ -125,4 +125,4 @@ When hop was installed via `shll` (or via Homebrew on a host with `shll`), `hop 
 
 You're set up — in a fresh shell, `hop ls` lists everything the bootstrap registered, and `h <partial>` (say, `h web`) cds you straight into a repo. Head to the [workflows deep-dive](workflows.md) for the one grammar (`hop <selection> <action>`), navigation, running commands inside any repo, and batch git ops across groups.
 
-For the canonical command contract and config schema, see the source-of-truth specs: [`cli-surface.md`](https://github.com/sahil87/hop/blob/main/docs/specs/cli-surface.md) and [`config-resolution.md`](https://github.com/sahil87/hop/blob/main/docs/specs/config-resolution.md).
+For the canonical command contract and config schema, see the source-of-truth specs: [`cli-surface.md`](https://github.com/shllai/hop/blob/main/docs/specs/cli-surface.md) and [`config-resolution.md`](https://github.com/shllai/hop/blob/main/docs/specs/config-resolution.md).

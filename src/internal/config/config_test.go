@@ -235,6 +235,13 @@ func TestStarterParses(t *testing.T) {
 	if _, err := Load(target); err != nil {
 		t.Fatalf("starter does not parse: %v", err)
 	}
+	starter := string(StarterContent())
+	if !strings.Contains(starter, "git@github.com:shllai/hop.git") {
+		t.Errorf("starter.yaml missing expected shllai/hop remote, got:\n%s", starter)
+	}
+	if strings.Contains(starter, "sahil87") {
+		t.Errorf("starter.yaml must not contain stale sahil87 reference, got:\n%s", starter)
+	}
 }
 
 // --- EnsureSkeleton tests --------------------------------------------------

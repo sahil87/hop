@@ -135,10 +135,14 @@ func TestRunDevBuildDegradesCleanly(t *testing.T) {
 	for _, want := range []string{
 		"v0.0.3 was not installed via shll or Homebrew",
 		"https://shll.ai/install",
-		"brew install sahil87/tap/hop",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("expected stdout to contain %q, got:\n%s", want, out)
+		}
+	}
+	for _, forbidden := range []string{"brew install", "sahil87/tap"} {
+		if strings.Contains(out, forbidden) {
+			t.Errorf("expected stdout not to contain %q, got:\n%s", forbidden, out)
 		}
 	}
 	if got := stderr.String(); got != "" {

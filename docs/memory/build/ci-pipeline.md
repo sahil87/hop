@@ -81,7 +81,7 @@ Both actions are SHA-pinned with `# v<N>` trailing comments, reusing **the exact
 This must be done by a maintainer, either via the GitHub UI (Settings → Branches → branch protection / rulesets) or `gh api`:
 
 ```sh
-gh api repos/sahil87/hop/branches/main/protection ...
+gh api repos/shllai/hop/branches/main/protection ...
 # or the rulesets API
 ```
 

@@ -12,7 +12,7 @@ config:
 
 repos:
   default:
-    - git@github.com:sahil87/hop.git    # the locator tool itself
+    - git@github.com:shllai/hop.git    # the locator tool itself
 
   # Example: vendor group with explicit dir override.
   # vendor:

@@ -75,7 +75,7 @@ shll.ai renders an expandable "Command reference" on each tool's landing page fr
 ## Release-day runbook
 
 1. `just release [patch|minor|major]` (default `patch`) on a clean working tree, on a branch (or run the `Release` workflow via `workflow_dispatch` on `main`).
-2. Watch the workflow at `https://github.com/sahil87/hop/actions`.
+2. Watch the workflow at `https://github.com/shllai/hop/actions`.
 3. Verify the GitHub Release page shows all four `hop-{os}-{arch}.tar.gz` assets and `checksums.txt`.
 
 Distribution flows directly from GitHub Releases: `shll` downloads the platform tarball, verifies its SHA256 against `checksums.txt` (or GitHub Release digest metadata), and discovers new versions via `https://shll.ai/versions.json` (generated from the GitHub Releases API). `sahil87/homebrew-tap` is frozen as a read-only migration bridge and receives no automated release pushes.
