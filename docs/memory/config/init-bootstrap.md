@@ -47,7 +47,7 @@ config:
 
 repos:
   default:
-    - git@github.com:sahil87/hop.git    # the locator tool itself
+    - git@github.com:shllai/hop.git    # the locator tool itself
 
   # Example: vendor group with explicit dir override.
   # vendor:
@@ -109,7 +109,7 @@ hop: no hop.yaml found at <path>. Run 'hop add -r ~/code' to build it from your 
 
 ### Design Decisions
 
-1. **Auto-init writes a minimal skeleton, NOT the annotated starter.** *Introduced by*: 44hm. *Why*: the starter seeds `git@github.com:sahil87/hop.git` to give a bare-`init` user *something* to `hop` at. But a user running `hop add <dir>` / `scan --write` / `clone <url>` already carries their own intent — injecting the unrelated `hop.git` self-bootstrap repo they didn't ask for would be surprising. So auto-init writes `repos: {}` and the command applies its operation on top; the result contains exactly what the user asked for. *Rejected*: (a) seeding an empty `default:` group into the skeleton — contradicts truly-minimal and doesn't generalize to `clone --group <other>` (clone's `EnsureGroup` handles any group uniformly); (c) reusing the full starter — injects the unwanted seed.
+1. **Auto-init writes a minimal skeleton, NOT the annotated starter.** *Introduced by*: 44hm. *Why*: the starter seeds `git@github.com:shllai/hop.git` to give a bare-`init` user *something* to `hop` at. But a user running `hop add <dir>` / `scan --write` / `clone <url>` already carries their own intent — injecting the unrelated `hop.git` self-bootstrap repo they didn't ask for would be surprising. So auto-init writes `repos: {}` and the command applies its operation on top; the result contains exactly what the user asked for. *Rejected*: (a) seeding an empty `default:` group into the skeleton — contradicts truly-minimal and doesn't generalize to `clone --group <other>` (clone's `EnsureGroup` handles any group uniformly); (c) reusing the full starter — injects the unwanted seed.
 2. **Only write-commands auto-init; readers keep erroring.** *Introduced by*: 44hm. Writers have something to write, so create-on-absence is natural and intent-preserving. Readers have nothing to write — a clear not-found error (now pointing at `hop add`) beats a conjured empty config that immediately reports "no repos".
 3. **Dependency on the fixed-path property.** *Introduced by*: xgmu. Auto-init is only *safe* because the config lives at exactly one fixed path with no env overrides — so "no file at the one known path" has exactly one meaning: it doesn't exist yet. Under env-driven resolution a failed resolve is ambiguous (forgot to init? typo'd `$HOP_CONFIG`?), and auto-creating would silently mask a misconfiguration. The unambiguous-absence precondition is what makes auto-init sound. See [search-order § Design Decisions](/config/search-order.md#design-decisions).
 
