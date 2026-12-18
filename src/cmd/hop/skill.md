@@ -9,7 +9,7 @@ selection-first. This bundle is the usage briefing for an agent driving an insta
 
 - **Reach for hop** to locate, open, or batch-operate repos already registered in `hop.yaml`:
   resolve a repo's path, list the registry, clone a registered/ad-hoc URL, or run `git pull`/`push`/`sync` across a group.
-- **Not for worktree lifecycle** (create/remove worktrees) — that is [`wt`](https://github.com/sahil87/wt).
+- **Not for worktree lifecycle** (create/remove worktrees) — that is [`wt`](https://github.com/shllai/wt).
   hop only *reads* worktrees (via `wt list --json`) to resolve a `<name>/<wt>` selection.
 - **Not for unregistered, ad-hoc directories** — just `cd` there. hop's substring match is over `hop.yaml` names only.
 

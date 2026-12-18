@@ -47,15 +47,15 @@ hop webapp/feat-x git status    # run git in that worktree
 hop webapp/main where           # the main checkout (same as bare `hop webapp where`)
 ```
 
-The suffix resolves via `wt list --json`, so [`wt`](https://github.com/sahil87/wt) must be on `PATH` for any `/`-suffixed query. Bare `hop webapp` never invokes `wt`. Tab completion is slot-aware: `hop webapp/<TAB>` lists that repo's worktrees.
+The suffix resolves via `wt list --json`, so [`wt`](https://github.com/shllai/wt) must be on `PATH` for any `/`-suffixed query. Bare `hop webapp` never invokes `wt`. Tab completion is slot-aware: `hop webapp/<TAB>` lists that repo's worktrees.
 
 ## Job 1 — navigate
 
 ```text
 $ hop ls
-webapp     /Users/sahil/code/sahil87/webapp
-fab-kit    /Users/sahil/code/sahil87/fab-kit
-wt         /Users/sahil/code/sahil87/wt
+webapp     /Users/sahil/code/shllai/webapp
+fab-kit    /Users/sahil/code/shllai/fab-kit
+wt         /Users/sahil/code/shllai/wt
 …
 
 $ h web                  # substring match → cd into webapp
@@ -153,5 +153,5 @@ command hop --all pull             # batch ops work fine without the shim
 ## See also
 
 - [Install guide](install.md) — install, shell integration, and first-run bootstrap.
-- [`cli-surface.md`](https://github.com/sahil87/hop/blob/main/docs/specs/cli-surface.md) — the canonical CLI contract (every subcommand, exit codes, every behavioral scenario).
-- [`config-resolution.md`](https://github.com/sahil87/hop/blob/main/docs/specs/config-resolution.md) — config search order and `hop.yaml` schema.
+- [`cli-surface.md`](https://github.com/shllai/hop/blob/main/docs/specs/cli-surface.md) — the canonical CLI contract (every subcommand, exit codes, every behavioral scenario).
+- [`config-resolution.md`](https://github.com/shllai/hop/blob/main/docs/specs/config-resolution.md) — config search order and `hop.yaml` schema.

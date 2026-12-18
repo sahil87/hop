@@ -472,6 +472,16 @@ func TestResolveByNameWtMissingOnPATH(t *testing.T) {
 	if withCode.msg != wtMissingHint {
 		t.Errorf("msg = %q, want verbatim %q", withCode.msg, wtMissingHint)
 	}
+	for _, want := range []string{"shll install wt", "https://shll.ai/install"} {
+		if !strings.Contains(withCode.msg, want) {
+			t.Errorf("wtMissingHint = %q, want substring %q", withCode.msg, want)
+		}
+	}
+	for _, forbidden := range []string{"brew install", "sahil87/tap"} {
+		if strings.Contains(withCode.msg, forbidden) {
+			t.Errorf("wtMissingHint = %q, must not contain %q", withCode.msg, forbidden)
+		}
+	}
 }
 
 func TestResolveByNameMalformedJSONSurfaces(t *testing.T) {

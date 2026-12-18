@@ -112,7 +112,7 @@ func Run(currentVersion string, skipBrewUpdate bool, out, errOut io.Writer) erro
 
 	if !shllManaged && !brewInstalled {
 		fmt.Fprintf(out, "hop %s was not installed via shll or Homebrew.\n", currentVersion)
-		fmt.Fprintln(out, "Update manually, or install via shll (https://shll.ai/install) or Homebrew (brew install "+brewFormula+").")
+		fmt.Fprintln(out, "Update manually, or install via shll (https://shll.ai/install).")
 		return nil
 	}
 
